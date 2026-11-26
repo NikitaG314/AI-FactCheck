@@ -1,0 +1,208 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { db } from "@/db/client";
+import {
+  completeCheck,
+  createRunningCheck,
+  markCheckFailed,
+} from "@/db/repository";
+import { env } from "@/lib/env";
+import { getLLMProvider } from "@/lib/llm";
+import { runCheck, type PipelineEvent } from "@/lib/pipeline/run";
+import type { NormalizedInput } from "@/lib/pipeline/types";
+import { getReplayStore } from "@/lib/replay";
+import {
+  findCuratedClaim,
+  loadCuratedClaims,
+} from "@/lib/replay/curated";
+import { createSearchProviders } from "@/lib/search";
+import {
+  assertDailyBudget,
+  createPostgresBudgetStore,
+  recordDailySpend,
+  utcDayKey,
+} from "@/lib/security/budget";
+import { getCheckGate } from "@/lib/security/concurrency";
+import type { CheckTrace } from "@/lib/trace";
+import { parseCheckRequest } from "@/lib/api/check-request";
+import {
+  formatSseEvent,
+  mapPipelineEventToSse,
+  toErrorPayload,
+} from "@/lib/api/sse";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const SSE_HEADERS = {
+  "Content-Type": "text/event-stream; charset=utf-8",
+  "Cache-Control": "no-cache, no-transform",
+  Connection: "keep-alive",
+  "X-Accel-Buffering": "no",
+};
+
+function errorResponse(
+  code: string,
+  message: string,
+  retryable: boolean,
+  status: number,
+): NextResponse {
+  return NextResponse.json({ code, message, retryable }, { status });
+}
+
+export async function POST(request: NextRequest): Promise<Response> {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return errorResponse(
+      "INPUT_INVALID",
+      "Request body must be valid JSON",
+      false,
+      400,
+    );
+  }
+
+  const parsed = parseCheckRequest(body);
+  if (!parsed.ok) {
+    return errorResponse("INPUT_INVALID", parsed.message, false, 400);
+  }
+
+  const replayStore = getReplayStore();
+  if (env.REPLAY_MODE === "replay") {
+    const curated = await loadCuratedClaims(env.REPLAY_DIR);
+    if (!findCuratedClaim(curated, parsed.data.text)) {
+      return errorResponse(
+        "INPUT_INVALID",
+        "Replay mode only accepts claims from the curated list. Live web access is disabled.",
+        false,
+        400,
+      );
+    }
+  }
+
+  const gate = getCheckGate();
+  const release = gate.tryAcquire();
+  if (!release) {
+    return errorResponse(
+      "BUSY",
+      "Too many checks are running. Try again in a moment.",
+      true,
+      429,
+    );
+  }
+
+  const budgetStore = createPostgresBudgetStore(db);
+  const day = utcDayKey();
+  try {
+    await assertDailyBudget(budgetStore, env.DAILY_BUDGET_USD, day);
+  } catch (err) {
+    release();
+    const payload = toErrorPayload(err);
+    return errorResponse(payload.code, payload.message, payload.retryable, 402);
+  }
+
+  let created: { id: string; slug: string };
+  try {
+    created = await createRunningCheck(db, {
+      inputType: "text",
+      inputText: parsed.data.text,
+    });
+  } catch {
+    release();
+    return errorResponse(
+      "INTERNAL",
+      "Failed to store the check. Is the database running?",
+      true,
+      500,
+    );
+  }
+
+  const input: NormalizedInput = {
+    type: "text",
+    text: parsed.data.text,
+  };
+
+  let released = false;
+  const releaseOnce = (): void => {
+    if (!released) {
+      released = true;
+      release();
+    }
+  };
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const encoder = new TextEncoder();
+      let trace: CheckTrace | undefined;
+      let costUsd: number | undefined;
+      let latencyMs: number | undefined;
+
+      const send = (event: string, data: unknown): void => {
+        try {
+          controller.enqueue(encoder.encode(formatSseEvent(event, data)));
+        } catch {
+          // The client disconnected; the pipeline continues to completion so
+          // the result is still persisted.
+        }
+      };
+
+      try {
+        const result = await runCheck(input, {
+          llm: getLLMProvider(),
+          searchProviders: createSearchProviders(),
+          store: replayStore.mode === "off" ? undefined : replayStore,
+          checkId: created.id,
+          perCheckBudgetUsd: env.PER_CHECK_BUDGET_USD,
+          signal: request.signal,
+          onEvent: (event: PipelineEvent) => {
+            const mapped = mapPipelineEventToSse(event);
+            if (mapped) {
+              send(mapped.event, mapped.data);
+            }
+          },
+        });
+
+        trace = result.trace;
+        costUsd = result.costUsd;
+        latencyMs = result.latencyMs;
+
+        await completeCheck(db, {
+          checkId: created.id,
+          result,
+        });
+
+        try {
+          await recordDailySpend(budgetStore, result.costUsd, day);
+        } catch {
+          // The result is already stored; a ledger write failure must not
+          // discard it.
+        }
+
+        send("done", {
+          slug: created.slug,
+          overall: result.overall,
+        });
+      } catch (err) {
+        const payload = toErrorPayload(err);
+        try {
+          await markCheckFailed(db, created.id, { trace, costUsd, latencyMs });
+        } catch {
+          // Best effort: the client still receives the error event.
+        }
+        send("error", payload);
+      } finally {
+        releaseOnce();
+        try {
+          controller.close();
+        } catch {
+          // Already closed.
+        }
+      }
+    },
+    cancel() {
+      releaseOnce();
+    },
+  });
+
+  return new Response(stream, { headers: SSE_HEADERS });
+}

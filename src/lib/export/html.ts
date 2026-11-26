@@ -1,0 +1,138 @@
+import type { StoredCheck } from "@/db/repository";
+import type { ClaimResult, EvidenceItem } from "@/lib/pipeline/types";
+
+const STYLES = `
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 2rem 1rem; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.55; color: #111827; background: #f8fafc; }
+main { max-width: 52rem; margin: 0 auto; }
+header, footer { max-width: 52rem; margin: 0 auto 2rem; }
+footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #cbd5e1; color: #475569; font-size: 0.875rem; }
+h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
+h2 { margin: 2rem 0 0.75rem; font-size: 1.25rem; }
+h3 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+h4 { margin: 1rem 0 0.5rem; font-size: 0.95rem; }
+p { margin: 0.35rem 0; }
+.meta { color: #475569; font-size: 0.9rem; }
+.overall, .claim { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 0.75rem; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.overall-score { font-size: 2rem; font-weight: 700; margin: 0.25rem 0; }
+.badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; background: #e2e8f0; font-size: 0.8rem; font-weight: 600; }
+blockquote { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-left: 3px solid #94a3b8; background: #f1f5f9; font-style: italic; }
+ul { margin: 0.5rem 0; padding-left: 1.25rem; }
+li { margin-bottom: 1rem; }
+a { color: #1d4ed8; word-break: break-word; }
+.input { white-space: pre-wrap; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 0.5rem; padding: 0.75rem; }
+`;
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function safeHref(value: string): string {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "http:" || url.protocol === "https:") {
+      return url.toString();
+    }
+  } catch {
+    // Fall through to the inert value.
+  }
+  return "#";
+}
+
+function formatDate(value: string): string {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : parsed.toISOString().slice(0, 10);
+}
+
+function scoreText(score: number | null): string {
+  return score === null ? "Insufficient evidence" : `${score} / 100`;
+}
+
+function renderEvidence(item: EvidenceItem): string {
+  const href = escapeHtml(safeHref(item.sourceUrl));
+  const quote = item.quote
+    ? `<blockquote>${escapeHtml(item.quote)}</blockquote>`
+    : "<p class=\"meta\">No direct quote was retained for this source.</p>";
+
+  return `<li>
+<p><strong>${escapeHtml(item.domain)}</strong> <span class="badge">T${item.tier}</span> <span class="badge">${escapeHtml(item.stance)}</span> <span class="badge">${escapeHtml(item.directness)}</span></p>
+${quote}
+<p>${escapeHtml(item.rationale)}</p>
+<p><a href="${href}">${escapeHtml(item.sourceUrl)}</a></p>
+<p class="meta">Retrieved ${escapeHtml(formatDate(item.retrievedAt))}</p>
+</li>`;
+}
+
+function renderClaim(result: ClaimResult, index: number): string {
+  const evidence =
+    result.evidence.length === 0
+      ? "<p class=\"meta\">No retained evidence.</p>"
+      : `<ul>${result.evidence.map(renderEvidence).join("")}</ul>`;
+
+  const explanation = result.explanation
+    ? `<p>${escapeHtml(result.explanation)}</p>`
+    : "";
+
+  return `<article class="claim">
+<h3>Claim ${index + 1}: ${escapeHtml(result.claim.text)}</h3>
+<p class="overall-score">${escapeHtml(scoreText(result.score))}</p>
+<p><span class="badge">${escapeHtml(result.label)}</span> <span class="badge">Confidence: ${escapeHtml(result.confidence)}</span></p>
+${explanation}
+<h4>Evidence</h4>
+${evidence}
+</article>`;
+}
+
+/**
+ * Renders a standalone HTML export. All user and model-derived content is
+ * escaped, and links are limited to http(s) URLs.
+ */
+export function renderStandaloneHtml(check: StoredCheck): string {
+  const title = `Fact check: ${check.inputText.slice(0, 80)}`;
+  const partial = check.overall.partial
+    ? " <span class=\"badge\">Partial result</span>"
+    : "";
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(title)}</title>
+<style>${STYLES}</style>
+</head>
+<body>
+<header>
+<h1>factcheck-ai</h1>
+<p class="meta">Automated analysis, not a substitute for professional fact-checking.</p>
+</header>
+<main>
+<section class="overall">
+<p class="meta">Overall result</p>
+<p class="overall-score">${escapeHtml(scoreText(check.overall.score))}</p>
+<p><span class="badge">${escapeHtml(check.overall.label)}</span> <span class="badge">Confidence: ${escapeHtml(check.overall.confidence)}</span>${partial}</p>
+</section>
+<section>
+<h2>Input</h2>
+<p class="input">${escapeHtml(check.inputText)}</p>
+</section>
+<section>
+<h2>Claims</h2>
+${check.claims.map(renderClaim).join("")}
+</section>
+</main>
+<footer>
+<p>Generated by factcheck-ai on ${escapeHtml(formatDate(check.createdAt))}. Scores are computed from cited evidence and are not statements of absolute truth.</p>
+</footer>
+</body>
+</html>
+`;
+}

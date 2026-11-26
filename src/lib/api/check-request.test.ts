@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { parseCheckRequest } from "./check-request";
+
+describe("parseCheckRequest", () => {
+  it("accepts and trims valid text", () => {
+    const result = parseCheckRequest({ text: "  The economy grew last quarter.  " });
+    expect(result).toEqual({
+      ok: true,
+      data: { text: "The economy grew last quarter." },
+    });
+  });
+
+  it("rejects missing or non-string text", () => {
+    expect(parseCheckRequest({})).toMatchObject({ ok: false });
+    expect(parseCheckRequest({ text: 42 })).toMatchObject({ ok: false });
+    expect(parseCheckRequest(null)).toMatchObject({ ok: false });
+  });
+
+  it("rejects text shorter than 10 characters", () => {
+    const result = parseCheckRequest({ text: "short" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.message).toContain("at least 10");
+    }
+  });
+
+  it("rejects text longer than 2000 characters", () => {
+    const result = parseCheckRequest({ text: "a".repeat(2001) });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.message).toContain("at most 2000");
+    }
+  });
+});

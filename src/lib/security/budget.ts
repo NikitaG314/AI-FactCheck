@@ -7,12 +7,9 @@
  */
 
 import { eq, sql } from "drizzle-orm";
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { PipelineError } from "@/lib/errors";
 import { budgetLedger } from "@/db/schema";
-import type * as schema from "@/db/schema";
-
-export type AppDatabase = PostgresJsDatabase<typeof schema>;
+import type { AppDatabase } from "@/db/types";
 
 export interface BudgetStore {
   getSpentUsd(day: string): Promise<number>;
