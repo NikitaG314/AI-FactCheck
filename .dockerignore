@@ -1,0 +1,31 @@
+# Dependencies
+node_modules
+.pnpm-store
+
+# Next.js build output
+.next
+
+# Environment files (secrets)
+.env
+.env.local
+.env.*.local
+
+# Eval cache
+evals/cache
+
+# Git
+.git
+
+# IDE
+.idea
+.vscode
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__
+*.pyc
+.venv
+.ruff_cache

@@ -1,0 +1,88 @@
+services:
+  # --- Database ---
+  db:
+    image: postgres:17.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: factcheck
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d factcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # --- Built app (reviewer path) ---
+  app:
+    build:
+      context: .
+      target: runner
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/factcheck
+
+  # --- Dev server (hot reload) ---
+  app-dev:
+    build:
+      context: .
+      target: dev
+    profiles: [dev]
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/factcheck
+
+  # --- Tools (ad hoc commands) ---
+  tools:
+    build:
+      context: .
+      target: tools
+    profiles: [tools]
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/factcheck
+
+  # --- Evals ---
+  evals:
+    build:
+      context: .
+      target: tools
+    profiles: [evals]
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/factcheck
+
+volumes:
+  pgdata:

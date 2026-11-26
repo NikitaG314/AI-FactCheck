@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run lint, typecheck, tests, and emoji check in tools container
+        run: |
+          cp .env.example .env
+          docker compose --profile tools run --rm --no-deps tools sh -c "
+            pnpm lint &&
+            pnpm typecheck &&
+            pnpm test &&
+            pnpm check:emoji &&
+            uv sync --frozen &&
+            uv run ruff check . &&
+            uv run pytest
+          "
+
+      - name: Build app image
+        run: docker build -t factcheck-ai .
+
+      - name: Validate docker compose config
+        run: docker compose config -q
