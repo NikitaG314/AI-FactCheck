@@ -102,6 +102,57 @@ export interface GenerateExplanationDeps {
   signal?: AbortSignal;
 }
 
+function citeList(items: EvidenceItem[]): string {
+  return items.map((item) => `[${item.id}]`).join("");
+}
+
+function cleanSentenceBody(text: string): string {
+  return text.trim().replace(/[.!?]+$/, "");
+}
+
+function fallbackExplanation(
+  label: ScoreResult["label"],
+  evidence: EvidenceItem[],
+): string {
+  const supporting = evidence.filter((item) => item.stance === "supports");
+  const refuting = evidence.filter((item) => item.stance === "refutes");
+  const nonNeutral = evidence.filter((item) => item.stance !== "neutral");
+
+  let lead: string;
+  if (label === "SUPPORTED" || label === "MOSTLY_SUPPORTED") {
+    const items = supporting.length > 0 ? supporting : evidence;
+    lead = `Evidence supports the claim across ${items.length} retrieved source(s) (${items.map((i) => i.domain).join(", ")}) ${citeList(items)}.`;
+  } else if (label === "REFUTED" || label === "MOSTLY_REFUTED") {
+    const items = refuting.length > 0 ? refuting : evidence;
+    lead = `Evidence contradicts the claim across ${items.length} retrieved source(s) (${items.map((i) => i.domain).join(", ")}) ${citeList(items)}.`;
+  } else if (label === "MIXED" && supporting.length > 0 && refuting.length > 0) {
+    lead = `Evidence is mixed: ${supporting.length} source(s) support the claim ${citeList(supporting)}, while ${refuting.length} contradict it ${citeList(refuting)}.`;
+  } else if (nonNeutral.length > 0) {
+    lead = `Available evidence is insufficient for a definitive verdict because source weight or independent domain coverage is below the threshold ${citeList(evidence)}.`;
+  } else {
+    const domains = evidence.slice(0, 3).map((i) => i.domain).join(", ");
+    lead = `Retrieved sources (${domains}) do not directly address the claim, leaving insufficient evidence to verify it ${citeList(evidence)}.`;
+  }
+
+  const candidates = (nonNeutral.length > 0 ? nonNeutral : evidence)
+    .slice()
+    .sort((a, b) => a.tier - b.tier)
+    .slice(0, 2);
+
+  const sentences = [lead];
+  for (const item of candidates) {
+    const body = cleanSentenceBody(item.rationale);
+    if (body.length === 0) continue;
+    const next = `${item.domain}: ${body} [${item.id}].`;
+    const candidateText = [...sentences, next].join(" ");
+    if (candidateText.split(/\s+/).length <= 120) {
+      sentences.push(next);
+    }
+  }
+
+  return sentences.join(" ");
+}
+
 /**
  * Generates and validates an explanation for a scored claim.
  */
@@ -167,6 +218,15 @@ export async function generateExplanation(
       );
       const retryCheck = validateExplanation(retry.data.explanation, allowedIds);
       if (!retryCheck.ok) {
+        if (
+          retryCheck.reason.startsWith("Sentence does not cite an evidence ID") ||
+          retryCheck.reason === "Explanation does not cite any evidence ID"
+        ) {
+          return {
+            ...retry,
+            data: { explanation: fallbackExplanation(score.label, evidence) },
+          };
+        }
         throw new PipelineError({
           step: "explanation",
           code: "LLM_FAILED",

@@ -131,6 +131,26 @@ describe("generateExplanation", () => {
     expect(result.data).toContain("[e2]");
   });
 
+  it("falls back to calibrated summary when retry still omits a sentence citation", async () => {
+    const llm = createMockLLM({
+      respond: () => ({
+        explanation:
+          "Evidence supports the claim. Another source agrees [e1].",
+      }),
+    });
+
+    const result = await generateExplanation(claim, score, evidenceItems, {
+      llm,
+    });
+
+    expect(llm.calls).toHaveLength(2);
+    expect(result.data).toContain("Evidence supports the claim");
+    expect(result.data).toContain("a.example");
+    expect(result.data).toContain("[e1]");
+    expect(result.data).toContain("[e2]");
+    expect(validateExplanation(result.data, new Set(["e1", "e2"])).ok).toBe(true);
+  });
+
   it("rejects an explanation that references an unknown evidence ID", async () => {
     const llm = createMockLLM({
       respond: () => ({

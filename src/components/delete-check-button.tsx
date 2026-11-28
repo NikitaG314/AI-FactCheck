@@ -44,7 +44,7 @@ export function DeleteCheckButton({
   return (
     <div>
       <button
-        className="inline-flex items-center gap-2 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-sm font-medium text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex items-center gap-2 rounded-full border border-rose-300 bg-white px-4 py-1.5 text-sm font-medium text-rose-700 transition-all duration-200 ease-fluid hover:bg-rose-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
         disabled={deleting}
         onClick={handleDelete}
         type="button"

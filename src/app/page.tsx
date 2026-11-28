@@ -16,17 +16,25 @@ export default async function HomePage() {
   const replayRecordedAt = curated[0]?.recordedAt ?? null;
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-10">
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+    <main className="mx-auto w-full max-w-4xl px-4 pb-16 pt-12 sm:pt-16">
+      <header className="mb-10 max-w-2xl animate-enter">
+        <span className="inline-flex items-center rounded-full border border-stone-200 bg-white px-3 py-1 font-mono-code text-[10px] font-medium uppercase tracking-[0.18em] text-stone-600 shadow-[0_1px_2px_rgba(20,22,25,0.03)]">
+          {lang === "ru"
+            ? "ДЕТЕРМИНИРОВАННАЯ ОЦЕНКА · ЦИТАТЫ"
+            : "DETERMINISTIC SCORING · CITED EVIDENCE"}
+        </span>
+        <h1 className="font-display mt-4 text-4xl font-medium tracking-tight text-stone-950 sm:text-5xl sm:leading-[1.08]">
           {t.homeTitle}
         </h1>
-        <p className="mt-3 text-base leading-relaxed text-slate-600">
+        <p className="mt-4 text-base leading-relaxed text-stone-600 sm:text-lg">
           {t.homeSubtitle}
         </p>
-        <p className="mt-2 text-sm text-slate-500">
+        <p className="mt-3 text-sm text-stone-500">
           {t.homeDisclaimerPrefix}{" "}
-          <Link className="font-medium text-blue-700 hover:underline" href="/how-it-works">
+          <Link
+            className="font-medium text-blue-700 underline decoration-blue-700/30 underline-offset-4 transition-colors hover:text-blue-900 hover:decoration-blue-900"
+            href="/how-it-works"
+          >
             {t.homeHowWeScore}
           </Link>
         </p>

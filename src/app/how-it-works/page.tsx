@@ -239,14 +239,17 @@ export default async function HowItWorksPage() {
   const c = CONTENT[lang];
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-10">
+    <main className="mx-auto w-full max-w-4xl px-4 pb-16 pt-10">
       <p className="text-sm font-medium text-blue-700">
-        <Link className="hover:underline" href="/">
+        <Link
+          className="underline decoration-blue-700/30 underline-offset-4 hover:text-blue-900"
+          href="/"
+        >
           {c.back}
         </Link>
       </p>
 
-      <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+      <h1 className="font-display mt-3 text-4xl font-medium tracking-tight text-stone-950 sm:text-5xl">
         {c.title}
       </h1>
       <p className="mt-3 text-base leading-relaxed text-slate-600">{c.intro}</p>

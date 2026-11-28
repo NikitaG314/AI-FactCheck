@@ -7,6 +7,7 @@ import {
 } from "react";
 import {
   AlertCircle,
+  ArrowUpRight,
   CheckCircle2,
   Loader2,
   RotateCcw,
@@ -268,166 +269,173 @@ export function CheckForm({
   return (
     <div className="space-y-6">
       {replayMode && (
-        <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <section className="rounded-2xl border border-amber-300/80 bg-amber-50/80 p-4 text-sm text-amber-950">
           <h2 className="font-semibold">{t.replayTitle}</h2>
           <p className="mt-1">
             {t.replayRecordedOn}{" "}
             {replayRecordedAt ? formatDate(replayRecordedAt) : t.replayEarlierDate}
             {t.replayNotQueried}
           </p>
-          <p className="mt-1">{t.replayOnlyCurated}</p>
+          <p className="mt-1 text-amber-900/85">{t.replayOnlyCurated}</p>
         </section>
       )}
 
-      <form
-        className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-        data-hydrated={hydrated ? "true" : "false"}
-        onSubmit={handleSubmit}
-      >
-        {replayMode ? (
-          <div>
-            <label
-              className="block text-sm font-medium text-slate-800"
-              htmlFor="curated-claim"
-            >
-              {t.curatedLabel}
-            </label>
-            {curated.length === 0 ? (
-              <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                {t.noCurated}{" "}
-                <code className="mx-1 rounded bg-amber-100 px-1">
-                  fixtures/replay/index.json
-                </code>{" "}
-                {t.noCuratedSuffix}
-              </p>
-            ) : (
-              <select
-                className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                disabled={running}
-                id="curated-claim"
-                onChange={(event) => setSelectedId(event.target.value)}
-                value={selectedId}
+      {/* Double-Bezel input enclosure */}
+      <div className="rounded-[1.75rem] bg-stone-200/60 p-1.5 ring-1 ring-stone-900/5">
+        <form
+          className="rounded-[calc(1.75rem-0.375rem)] bg-white p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_10px_rgba(20,22,25,0.04)]"
+          data-hydrated={hydrated ? "true" : "false"}
+          onSubmit={handleSubmit}
+        >
+          {replayMode ? (
+            <div>
+              <label
+                className="block text-sm font-semibold text-stone-800"
+                htmlFor="curated-claim"
               >
-                {curated.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.claim}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-        ) : (
-          <div>
-            <div
-              aria-label="Input mode"
-              className="mb-4 inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1"
-              role="tablist"
-            >
-              {(["text", "url"] as const).map((mode) => (
-                <button
-                  aria-selected={inputMode === mode}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                    inputMode === mode
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                  disabled={running}
-                  key={mode}
-                  onClick={() => setInputMode(mode)}
-                  role="tab"
-                  type="button"
-                >
-                  {mode === "text" ? t.tabText : t.tabUrl}
-                </button>
-              ))}
-            </div>
-
-            {inputMode === "text" ? (
-              <div>
-                <label
-                  className="block text-sm font-medium text-slate-800"
-                  htmlFor="claim-text"
-                >
-                  {t.claimLabel}
-                </label>
-                <textarea
-                  className="mt-2 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                  disabled={running}
-                  id="claim-text"
-                  maxLength={2000}
-                  minLength={10}
-                  onChange={(event) => setText(event.target.value)}
-                  placeholder={t.claimPlaceholder}
-                  required
-                  rows={5}
-                  value={text}
-                />
-                <p className="mt-1 text-xs text-slate-500">
-                  {trimmedLength} / {t.claimCounter}
+                {t.curatedLabel}
+              </label>
+              {curated.length === 0 ? (
+                <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  {t.noCurated}{" "}
+                  <code className="mx-1 rounded bg-amber-100 px-1 font-mono-code text-xs">
+                    fixtures/replay/index.json
+                  </code>{" "}
+                  {t.noCuratedSuffix}
                 </p>
-              </div>
-            ) : (
-              <div>
-                <label
-                  className="block text-sm font-medium text-slate-800"
-                  htmlFor="claim-url"
-                >
-                  {t.urlLabel}
-                </label>
-                <input
-                  className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+              ) : (
+                <select
+                  className="mt-2 w-full rounded-xl border border-stone-200 bg-stone-50/60 px-3.5 py-2.5 text-sm text-stone-900 transition-colors focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/15"
                   disabled={running}
-                  id="claim-url"
-                  maxLength={2048}
-                  onChange={(event) => setUrl(event.target.value)}
-                  placeholder="https://example.com/article"
-                  required
-                  type="url"
-                  value={url}
-                />
-                <p className="mt-1 text-xs text-slate-500">{t.urlHelp}</p>
+                  id="curated-claim"
+                  onChange={(event) => setSelectedId(event.target.value)}
+                  value={selectedId}
+                >
+                  {curated.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.claim}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          ) : (
+            <div>
+              <div
+                aria-label="Input mode"
+                className="mb-5 inline-flex rounded-full border border-stone-200 bg-stone-100/90 p-1"
+                role="tablist"
+              >
+                {(["text", "url"] as const).map((mode) => (
+                  <button
+                    aria-selected={inputMode === mode}
+                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-200 ease-fluid active:scale-[0.97] ${
+                      inputMode === mode
+                        ? "bg-white text-stone-950 shadow-[0_1px_2px_rgba(20,22,25,0.08)]"
+                        : "text-stone-600 hover:text-stone-950"
+                    }`}
+                    disabled={running}
+                    key={mode}
+                    onClick={() => setInputMode(mode)}
+                    role="tab"
+                    type="button"
+                  >
+                    {mode === "text" ? t.tabText : t.tabUrl}
+                  </button>
+                ))}
               </div>
+
+              {inputMode === "text" ? (
+                <div>
+                  <label
+                    className="block text-sm font-semibold text-stone-800"
+                    htmlFor="claim-text"
+                  >
+                    {t.claimLabel}
+                  </label>
+                  <textarea
+                    className="mt-2 w-full resize-y rounded-2xl border border-stone-200 bg-stone-50/50 px-4 py-3 text-sm leading-relaxed text-stone-900 transition-colors placeholder:text-stone-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+                    disabled={running}
+                    id="claim-text"
+                    maxLength={2000}
+                    minLength={10}
+                    onChange={(event) => setText(event.target.value)}
+                    placeholder={t.claimPlaceholder}
+                    required
+                    rows={4}
+                    value={text}
+                  />
+                  <p className="mt-1.5 font-mono-code text-[11px] text-stone-400 tabular-nums">
+                    {trimmedLength} / {t.claimCounter}
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <label
+                    className="block text-sm font-semibold text-stone-800"
+                    htmlFor="claim-url"
+                  >
+                    {t.urlLabel}
+                  </label>
+                  <input
+                    className="mt-2 w-full rounded-2xl border border-stone-200 bg-stone-50/50 px-4 py-3 text-sm text-stone-900 transition-colors placeholder:text-stone-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+                    disabled={running}
+                    id="claim-url"
+                    maxLength={2048}
+                    onChange={(event) => setUrl(event.target.value)}
+                    placeholder="https://example.com/article"
+                    required
+                    type="url"
+                    value={url}
+                  />
+                  <p className="mt-1.5 text-xs text-stone-500">{t.urlHelp}</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <button
+              className="group inline-flex items-center gap-2.5 rounded-full bg-stone-950 py-2 pl-5 pr-2 text-sm font-semibold text-white shadow-[0_2px_8px_rgba(20,22,25,0.16)] transition-all duration-200 ease-fluid hover:bg-stone-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-500 disabled:shadow-none"
+              disabled={!canSubmit}
+              type="submit"
+            >
+              <span>{running ? t.submitChecking : t.submitCheck}</span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/15 transition-transform duration-200 ease-fluid group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                {running ? (
+                  <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+                )}
+              </span>
+            </button>
+
+            {!running && (overall !== null || error !== null) && (
+              <button
+                className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-all duration-200 ease-fluid hover:bg-stone-50 active:scale-[0.98]"
+                onClick={resetResults}
+                type="button"
+              >
+                <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+                {t.checkAnother}
+              </button>
             )}
           </div>
-        )}
-
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
-            disabled={!canSubmit}
-            type="submit"
-          >
-            {running ? (
-              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
-            ) : (
-              <Search aria-hidden="true" className="h-4 w-4" />
-            )}
-            {running ? t.submitChecking : t.submitCheck}
-          </button>
-
-          {!running && (overall !== null || error !== null) && (
-            <button
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-              onClick={resetResults}
-              type="button"
-            >
-              <RotateCcw aria-hidden="true" className="h-4 w-4" />
-              {t.checkAnother}
-            </button>
-          )}
-        </div>
-      </form>
+        </form>
+      </div>
 
       {error && (
         <div
-          className="flex gap-3 rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900"
+          className="animate-enter flex gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 text-sm text-rose-950"
           role="alert"
         >
-          <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
+          <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
           <div>
-            <p className="font-semibold">{error.code}</p>
-            <p>{error.message}</p>
-            {error.retryable && <p className="mt-1">{t.temporaryError}</p>}
+            <p className="font-mono-code text-xs font-semibold uppercase tracking-wide">
+              {error.code}
+            </p>
+            <p className="mt-0.5">{error.message}</p>
+            {error.retryable && <p className="mt-1 text-rose-800">{t.temporaryError}</p>}
           </div>
         </div>
       )}
@@ -435,32 +443,41 @@ export function CheckForm({
       {(running || steps.length > 0) && (
         <section
           aria-live="polite"
-          className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+          className="animate-enter rounded-2xl border border-stone-200/90 bg-white p-5 shadow-[0_1px_4px_rgba(20,22,25,0.03)]"
         >
-          <h2 className="text-sm font-semibold text-slate-900">{t.progressTitle}</h2>
+          <div className="flex items-center gap-2">
+            <Search aria-hidden="true" className="h-4 w-4 text-stone-400" />
+            <h2 className="font-mono-code text-xs font-semibold uppercase tracking-wider text-stone-500">
+              {t.progressTitle}
+            </h2>
+          </div>
           {steps.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-500">{t.progressStarting}</p>
+            <p className="mt-2.5 text-sm text-stone-500">{t.progressStarting}</p>
           ) : (
             <ol className="mt-3 space-y-2">
               {steps.map((row, index) => (
                 <li
-                  className="flex items-center gap-2 text-sm text-slate-700"
+                  className="flex items-center justify-between gap-2 text-sm text-stone-700"
                   key={`${row.step}-${index}`}
                 >
-                  {row.status === "start" ? (
-                    <Loader2
-                      aria-hidden="true"
-                      className="h-4 w-4 animate-spin text-blue-700"
-                    />
-                  ) : (
-                    <CheckCircle2
-                      aria-hidden="true"
-                      className="h-4 w-4 text-emerald-600"
-                    />
-                  )}
-                  <span>{t.steps[row.step] ?? row.step}</span>
+                  <span className="flex items-center gap-2.5">
+                    {row.status === "start" ? (
+                      <Loader2
+                        aria-hidden="true"
+                        className="h-4 w-4 animate-spin text-blue-700"
+                      />
+                    ) : (
+                      <CheckCircle2
+                        aria-hidden="true"
+                        className="h-4 w-4 text-emerald-600"
+                      />
+                    )}
+                    <span>{t.steps[row.step] ?? row.step}</span>
+                  </span>
                   {row.ms !== undefined && (
-                    <span className="text-xs text-slate-400">{row.ms} ms</span>
+                    <span className="font-mono-code text-xs text-stone-400 tabular-nums">
+                      {row.ms} ms
+                    </span>
                   )}
                 </li>
               ))}
@@ -470,19 +487,24 @@ export function CheckForm({
       )}
 
       {claims.length > 0 && (
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-semibold text-slate-900">
+        <section className="animate-enter rounded-2xl border border-stone-200/90 bg-white p-5 shadow-[0_1px_4px_rgba(20,22,25,0.03)]">
+          <h2 className="font-mono-code text-xs font-semibold uppercase tracking-wider text-stone-500">
             {t.extractedClaims}
           </h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
-            {claims.map((claim) => (
-              <li key={claim.id}>
-                {claim.text}
-                {!claim.checkable && (
-                  <span className="ml-2 text-xs text-slate-500">
-                    {t.notScoredShort}
-                  </span>
-                )}
+          <ul className="mt-3 space-y-2 text-sm text-stone-700">
+            {claims.map((claim, idx) => (
+              <li className="flex items-start gap-2.5" key={claim.id}>
+                <span className="mt-0.5 font-mono-code text-xs text-stone-400 tabular-nums">
+                  {String(idx + 1).padStart(2, "0")}
+                </span>
+                <span>
+                  {claim.text}
+                  {!claim.checkable && (
+                    <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-500">
+                      {t.notScoredShort}
+                    </span>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
@@ -490,7 +512,7 @@ export function CheckForm({
       )}
 
       {overall && (
-        <section aria-live="polite">
+        <section aria-live="polite" className="animate-enter">
           <ResultView
             claims={resultClaims}
             lang={lang}
