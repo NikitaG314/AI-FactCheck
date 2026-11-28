@@ -61,6 +61,17 @@ describe("selectPassages", () => {
 
     expect(passages).toEqual([]);
   });
+
+  it("ranks Russian Cyrillic passages by lexical overlap", () => {
+    const ruText =
+      "Погода в Париже летом обычно тёплая.\n\nВысота Эйфелевой башни со шпилем составляет 330 метров.";
+    const passages = selectPassages(ruText, "Высота Эйфелевой башни 330 метров", {
+      maxPassages: 1,
+    });
+
+    expect(passages).toHaveLength(1);
+    expect(passages[0]?.text).toContain("330 метров");
+  });
 });
 
 describe("formatPassages", () => {

@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LangToggle } from "@/components/lang-toggle";
+import { UI_TEXT } from "@/lib/i18n";
+import { getUiLang } from "@/lib/i18n-server";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -7,13 +10,16 @@ export const metadata: Metadata = {
   description: "AI-powered claim verification with cited evidence",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const lang = await getUiLang();
+  const t = UI_TEXT[lang];
+
   return (
-    <html lang="en">
+    <html lang={lang}>
       <body className="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
         <div className="flex min-h-screen flex-col">
           <header className="border-b border-slate-200 bg-white">
@@ -29,14 +35,15 @@ export default function RootLayout({
                   className="text-slate-600 hover:text-slate-900"
                   href="/"
                 >
-                  Check a claim
+                  {t.navCheck}
                 </Link>
                 <Link
                   className="text-slate-600 hover:text-slate-900"
                   href="/how-it-works"
                 >
-                  How it works
+                  {t.navHowItWorks}
                 </Link>
+                <LangToggle lang={lang} />
               </nav>
             </div>
           </header>
@@ -45,11 +52,7 @@ export default function RootLayout({
 
           <footer className="border-t border-slate-200 bg-white">
             <div className="mx-auto w-full max-w-3xl px-4 py-6 text-xs leading-relaxed text-slate-500">
-              <p>
-                Automated analysis, not a substitute for professional
-                fact-checking. Results are limited to the retrieved sources
-                shown with each check.
-              </p>
+              <p>{t.footerDisclaimer}</p>
             </div>
           </footer>
         </div>

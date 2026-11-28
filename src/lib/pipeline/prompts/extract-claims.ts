@@ -11,6 +11,7 @@ Rules:
 - Assign centrality from 1 to 3, where 3 is the main thesis of the input.
 - Mark opinions, predictions, satire, and rhetorical statements as not checkable, with a short reason.
 - Do not add facts that are not present in the input.
+- Keep each claim in the same language as the input (English or Russian).
 - Return only JSON that matches the schema.`;
 
 export function buildExtractClaimsPrompt(args: {

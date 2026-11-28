@@ -116,7 +116,7 @@ function quoteTokens(quote: string): Set<string> {
   return new Set(
     normalizeForCitation(quote)
       .toLowerCase()
-      .split(/[^a-z0-9]+/)
+      .split(/[^\p{L}\p{N}]+/u)
       .filter((token) => token.length > 2),
   );
 }

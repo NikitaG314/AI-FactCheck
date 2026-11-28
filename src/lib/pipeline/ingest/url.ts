@@ -2,7 +2,7 @@ import { PipelineError } from "@/lib/errors";
 import { extractMainContent } from "@/lib/fetch/extract";
 import type { NormalizedInput } from "@/lib/pipeline/types";
 import { safeFetch } from "@/lib/security/ssrf";
-import { assertEnglish } from "./language";
+import { assertSupportedLanguage } from "./language";
 
 export interface IngestUrlOptions {
   fetch?: typeof safeFetch;
@@ -50,7 +50,7 @@ export async function ingestUrl(
     });
   }
 
-  assertEnglish(extracted.text);
+  assertSupportedLanguage(extracted.text);
 
   return {
     type: "url",

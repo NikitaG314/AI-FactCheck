@@ -5,6 +5,8 @@ import { db } from "@/db/client";
 import { getCheckBySlug } from "@/db/repository";
 import { DeleteCheckButton } from "@/components/delete-check-button";
 import { ResultView } from "@/components/result-view";
+import { UI_TEXT } from "@/lib/i18n";
+import { getUiLang } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,8 @@ export default async function ResultPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const check = await getCheckBySlug(db, slug);
+  const [check, lang] = await Promise.all([getCheckBySlug(db, slug), getUiLang()]);
+  const t = UI_TEXT[lang];
 
   if (!check) {
     notFound();
@@ -34,30 +37,30 @@ export default async function ResultPage({
           className="text-sm font-medium text-blue-700 hover:underline"
           href="/"
         >
-          Back to a new check
+          {t.backToNewCheck}
         </Link>
       </div>
 
       <header className="mb-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Stored result
+          {t.storedResult}
         </p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
           {check.inputText}
         </h1>
         <p className="mt-2 text-sm text-slate-500">
-          Checked {formatDate(check.createdAt)}
+          {t.checkedAt} {formatDate(check.createdAt)}
           {check.latencyMs !== null
-            ? ` in ${(check.latencyMs / 1000).toFixed(1)} s`
+            ? ` ${t.inSecondsPrefix} ${(check.latencyMs / 1000).toFixed(1)} s`
             : ""}
           {check.costUsd !== null
-            ? `, estimated cost $${check.costUsd.toFixed(4)}`
+            ? `, ${t.estimatedCostPrefix} $${check.costUsd.toFixed(4)}`
             : ""}
           .
         </p>
         {check.status === "failed" && (
           <p className="mt-3 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-900">
-            This check did not complete. No verdict is available.
+            {t.failedCheck}
           </p>
         )}
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -69,24 +72,24 @@ export default async function ResultPage({
               href={`/api/c/${check.slug}/export?format=${format}`}
             >
               <Download aria-hidden="true" className="h-4 w-4" />
-              Export {format.toUpperCase()}
+              {t.exportLabel} {format.toUpperCase()}
             </a>
           ))}
-          <DeleteCheckButton slug={check.slug} />
+          <DeleteCheckButton lang={lang} slug={check.slug} />
         </div>
       </header>
 
-      <ResultView claims={check.claims} overall={check.overall} />
+      <ResultView claims={check.claims} lang={lang} overall={check.overall} />
 
       <p className="mt-6 text-sm text-slate-500">
-        Scores are computed from the cited evidence above. Read{" "}
+        {t.resultFooterBefore}{" "}
         <Link
           className="font-medium text-blue-700 hover:underline"
           href="/how-it-works"
         >
-          how we score claims
+          {t.resultFooterLink}
         </Link>{" "}
-        for the rubric and limitations.
+        {t.resultFooterAfter}
       </p>
     </main>
   );

@@ -31,6 +31,26 @@ test("navigates to /how-it-works and renders methodology", async ({ page }) => {
   await expect(page).toHaveURL(/\/how-it-works$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(
-    page.getByText("Automated analysis, not a substitute for professional fact-checking."),
+    page
+      .locator("footer")
+      .getByText("Automated analysis, not a substitute for professional fact-checking."),
   ).toBeVisible();
+});
+
+test("switches interface language between EN and RU", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Check a claim against cited evidence",
+  );
+
+  await page.getByRole("button", { name: "ru", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Проверка утверждений по цитируемым источникам",
+  );
+  await expect(page.getByRole("button", { name: "Проверить" })).toBeVisible();
+
+  await page.getByRole("button", { name: "en", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Check a claim against cited evidence",
+  );
 });

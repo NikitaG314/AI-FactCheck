@@ -1,30 +1,48 @@
 import { describe, it, expect } from "vitest";
 import { PipelineError } from "@/lib/errors";
-import { assertEnglish, ingestInput, ingestUrl, isEnglishText } from "./index";
+import {
+  assertSupportedLanguage,
+  ingestInput,
+  ingestUrl,
+  isSupportedLanguage,
+} from "./index";
 
 describe("language gate", () => {
-  it("accepts English sentences and claims with numbers or names", () => {
-    expect(isEnglishText("The economy grew by 2.1 percent in 2025.")).toBe(true);
+  it("accepts English and Russian sentences", () => {
+    expect(isSupportedLanguage("The economy grew by 2.1 percent in 2025.")).toBe(true);
     expect(
-      isEnglishText("WHO Director-General Tedros Adhanom spoke in Geneva."),
+      isSupportedLanguage("WHO Director-General Tedros Adhanom spoke in Geneva."),
     ).toBe(true);
-    expect(() => assertEnglish("Water boils at 100 degrees Celsius.")).not.toThrow();
+    expect(
+      isSupportedLanguage("Эйфелева башня имеет высоту около 330 метров."),
+    ).toBe(true);
+    expect(() =>
+      assertSupportedLanguage("Water boils at 100 degrees Celsius."),
+    ).not.toThrow();
+    expect(() =>
+      assertSupportedLanguage("Вода кипит при температуре 100 градусов Цельсия."),
+    ).not.toThrow();
   });
 
-  it("rejects non-Latin scripts", () => {
-    expect(isEnglishText("Это утверждение написано на русском языке.")).toBe(false);
-    expect(isEnglishText("\u8fd9\u662f\u4e00\u4e2a\u4e2d\u6587\u58f0\u660e")).toBe(false);
-    expect(() => assertEnglish("هذه جملة باللغة العربية للاختبار")).toThrow(
-      PipelineError,
+  it("rejects unsupported scripts", () => {
+    expect(isSupportedLanguage("\u8fd9\u662f\u4e00\u4e2a\u4e2d\u6587\u58f0\u660e")).toBe(
+      false,
     );
+    expect(() =>
+      assertSupportedLanguage("هذه جملة باللغة العربية للاختبار"),
+    ).toThrow(PipelineError);
   });
 
   it("rejects non-English Latin-script sentences", () => {
     expect(
-      isEnglishText("La economía creció por encima de las expectativas para los ciudadanos."),
+      isSupportedLanguage(
+        "La economía creció por encima de las expectativas para los ciudadanos.",
+      ),
     ).toBe(false);
     expect(
-      isEnglishText("Die Wirtschaft ist im letzten Quartal nicht gewachsen und die Preise steigen."),
+      isSupportedLanguage(
+        "Die Wirtschaft ist im letzten Quartal nicht gewachsen und die Preise steigen.",
+      ),
     ).toBe(false);
   });
 });

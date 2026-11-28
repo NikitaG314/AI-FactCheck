@@ -88,7 +88,7 @@ export function tokenize(value: string): string[] {
   return value
     .toLowerCase()
     .normalize("NFKC")
-    .split(/[^a-z0-9]+/)
+    .split(/[^\p{L}\p{N}]+/u)
     .filter((token) => token.length > 2 && !STOPWORDS.has(token));
 }
 

@@ -9,7 +9,7 @@ const ENGLISH_STOPWORDS = new Set([
   "an", "a",
 ]);
 
-const NON_ENGLISH_STOPWORDS = new Set([
+const NON_ENGLISH_LATIN_STOPWORDS = new Set([
   // Spanish / Portuguese / Italian
   "que", "los", "las", "una", "uno", "para", "por", "como", "pero",
   "esta", "este", "son", "fue", "con", "sin", "sobre", "entre",
@@ -24,23 +24,30 @@ const NON_ENGLISH_STOPWORDS = new Set([
   "auch", "sich", "nach", "bei", "het", "een", "van", "zijn",
 ]);
 
-// Non-Latin scripts (Cyrillic, Arabic, Hebrew, Devanagari, CJK, Hangul, Thai, Greek)
-const NON_LATIN_LETTER_RE =
-  /[\u0370-\u03FF\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/g;
+const CYRILLIC_LETTER_RE = /[\u0400-\u04FF]/g;
 const LATIN_LETTER_RE = /[A-Za-z\u00C0-\u024F]/g;
+// Unsupported non-Latin scripts (Greek, Hebrew, Arabic, Devanagari, Thai, CJK, Hangul)
+const UNSUPPORTED_SCRIPT_RE =
+  /[\u0370-\u03FF\u0590-\u05FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/g;
 
-export function isEnglishText(text: string): boolean {
+export function isSupportedLanguage(text: string): boolean {
   const cleaned = text.replace(/https?:\/\/\S+/g, " ").trim();
   if (cleaned.length === 0) {
     return true;
   }
 
-  const nonLatinCount = (cleaned.match(NON_LATIN_LETTER_RE) ?? []).length;
+  const cyrillicCount = (cleaned.match(CYRILLIC_LETTER_RE) ?? []).length;
   const latinCount = (cleaned.match(LATIN_LETTER_RE) ?? []).length;
-  const totalLetters = nonLatinCount + latinCount;
+  const unsupportedCount = (cleaned.match(UNSUPPORTED_SCRIPT_RE) ?? []).length;
+  const totalLetters = cyrillicCount + latinCount + unsupportedCount;
 
-  if (totalLetters > 0 && nonLatinCount / totalLetters > 0.25) {
+  if (totalLetters > 0 && unsupportedCount / totalLetters > 0.25) {
     return false;
+  }
+
+  // Russian (Cyrillic) input is supported
+  if (totalLetters > 0 && cyrillicCount / totalLetters >= 0.25) {
+    return true;
   }
 
   const words = cleaned
@@ -56,19 +63,18 @@ export function isEnglishText(text: string): boolean {
   let nonEnHits = 0;
   for (const word of words) {
     if (ENGLISH_STOPWORDS.has(word)) enHits += 1;
-    if (NON_ENGLISH_STOPWORDS.has(word)) nonEnHits += 1;
+    if (NON_ENGLISH_LATIN_STOPWORDS.has(word)) nonEnHits += 1;
   }
 
-  // Reject only when non-English function words clearly dominate
   return !(nonEnHits >= 2 && nonEnHits > enHits);
 }
 
-export function assertEnglish(text: string): void {
-  if (!isEnglishText(text)) {
+export function assertSupportedLanguage(text: string): void {
+  if (!isSupportedLanguage(text)) {
     throw new PipelineError({
       step: "ingest",
       code: "LANGUAGE_UNSUPPORTED",
-      message: "Only English input is supported in v1.",
+      message: "Only English and Russian inputs are supported.",
       retryable: false,
     });
   }

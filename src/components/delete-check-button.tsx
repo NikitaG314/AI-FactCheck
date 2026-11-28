@@ -3,18 +3,22 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
+import { UI_TEXT, type UiLang } from "@/lib/i18n";
 
-export function DeleteCheckButton({ slug }: { slug: string }) {
+export function DeleteCheckButton({
+  slug,
+  lang = "en",
+}: {
+  slug: string;
+  lang?: UiLang;
+}) {
+  const t = UI_TEXT[lang];
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleDelete(): Promise<void> {
-    if (
-      !window.confirm(
-        "Delete this stored check? The permalink and exports will stop working.",
-      )
-    ) {
+    if (!window.confirm(t.deleteConfirm)) {
       return;
     }
 
@@ -24,14 +28,14 @@ export function DeleteCheckButton({ slug }: { slug: string }) {
     try {
       const response = await fetch(`/api/c/${slug}`, { method: "DELETE" });
       if (!response.ok) {
-        setError("The check could not be deleted.");
+        setError(t.deleteError);
         return;
       }
 
       router.push("/");
       router.refresh();
     } catch {
-      setError("The check could not be deleted.");
+      setError(t.deleteError);
     } finally {
       setDeleting(false);
     }
@@ -50,7 +54,7 @@ export function DeleteCheckButton({ slug }: { slug: string }) {
         ) : (
           <Trash2 aria-hidden="true" className="h-4 w-4" />
         )}
-        Delete
+        {t.deleteLabel}
       </button>
       {error && (
         <p className="mt-1 text-xs text-rose-700" role="alert">

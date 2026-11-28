@@ -1,21 +1,12 @@
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
+import { UI_TEXT, type UiLang } from "@/lib/i18n";
 import type {
   ClaimResult,
-  Confidence,
   EvidenceItem,
   Label,
   OverallResult,
 } from "@/lib/pipeline/types";
-
-const LABEL_TEXT: Record<Label, string> = {
-  SUPPORTED: "Supported",
-  MOSTLY_SUPPORTED: "Mostly supported",
-  MIXED: "Mixed",
-  MOSTLY_REFUTED: "Mostly refuted",
-  REFUTED: "Refuted",
-  INSUFFICIENT: "Insufficient evidence",
-};
 
 const LABEL_STYLES: Record<Label, string> = {
   SUPPORTED: "border-emerald-300 bg-emerald-50 text-emerald-900",
@@ -24,12 +15,6 @@ const LABEL_STYLES: Record<Label, string> = {
   MOSTLY_REFUTED: "border-orange-300 bg-orange-50 text-orange-900",
   REFUTED: "border-rose-300 bg-rose-50 text-rose-900",
   INSUFFICIENT: "border-slate-300 bg-slate-50 text-slate-800",
-};
-
-const CONFIDENCE_TEXT: Record<Confidence, string> = {
-  low: "Low confidence",
-  medium: "Medium confidence",
-  high: "High confidence",
 };
 
 function formatDate(value: string): string {
@@ -42,28 +27,32 @@ function formatDate(value: string): string {
 function ScoreBadge({
   label,
   score,
+  lang,
 }: {
   label: Label;
   score: number | null;
+  lang: UiLang;
 }) {
+  const t = UI_TEXT[lang];
   return (
     <div className="flex flex-wrap items-center gap-3">
       <span className="text-4xl font-bold tracking-tight text-slate-900">
-        {score === null ? "n/a" : score}
+        {score === null ? t.na : score}
       </span>
       {score !== null && (
-        <span className="text-sm text-slate-500">out of 100</span>
+        <span className="text-sm text-slate-500">{t.outOf100}</span>
       )}
       <span
         className={`rounded-full border px-3 py-1 text-sm font-semibold ${LABEL_STYLES[label]}`}
       >
-        {LABEL_TEXT[label]}
+        {t.labels[label]}
       </span>
     </div>
   );
 }
 
-function EvidenceRow({ item }: { item: EvidenceItem }) {
+function EvidenceRow({ item, lang }: { item: EvidenceItem; lang: UiLang }) {
+  const t = UI_TEXT[lang];
   const stanceStyles =
     item.stance === "supports"
       ? "border-emerald-200 bg-emerald-50 text-emerald-800"
@@ -76,15 +65,15 @@ function EvidenceRow({ item }: { item: EvidenceItem }) {
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-semibold text-slate-900">{item.domain}</span>
         <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs font-medium text-slate-700">
-          Tier {item.tier}
+          {t.tierPrefix} {item.tier}
         </span>
         <span
           className={`rounded border px-1.5 py-0.5 text-xs font-medium ${stanceStyles}`}
         >
-          {item.stance}
+          {t.stance[item.stance]}
         </span>
         <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs font-medium text-slate-700">
-          {item.directness}
+          {t.directness[item.directness]}
         </span>
       </div>
 
@@ -93,9 +82,7 @@ function EvidenceRow({ item }: { item: EvidenceItem }) {
           {item.quote}
         </blockquote>
       ) : (
-        <p className="mt-3 text-sm text-slate-500">
-          No direct quote was retained for this source.
-        </p>
+        <p className="mt-3 text-sm text-slate-500">{t.noQuote}</p>
       )}
 
       <p className="mt-2 text-sm text-slate-600">{item.rationale}</p>
@@ -107,11 +94,13 @@ function EvidenceRow({ item }: { item: EvidenceItem }) {
           target="_blank"
           rel="noreferrer"
         >
-          Open source
+          {t.openSource}
           <ExternalLink aria-hidden="true" className="h-3 w-3" />
         </a>
-        <span>Retrieved {formatDate(item.retrievedAt)}</span>
-        <span>{item.fullText ? "Full text" : "Search snippet"}</span>
+        <span>
+          {t.retrieved} {formatDate(item.retrievedAt)}
+        </span>
+        <span>{item.fullText ? t.fullText : t.searchSnippet}</span>
       </div>
     </li>
   );
@@ -120,34 +109,36 @@ function EvidenceRow({ item }: { item: EvidenceItem }) {
 function ClaimCard({
   result,
   index,
+  lang,
 }: {
   result: ClaimResult;
   index: number;
+  lang: UiLang;
 }) {
+  const t = UI_TEXT[lang];
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Claim {index + 1}
+            {t.claimPrefix} {index + 1}
           </p>
           <h3 className="mt-1 text-base font-semibold text-slate-900">
             {result.claim.text}
           </h3>
         </div>
         <div className="shrink-0 text-right">
-          <ScoreBadge label={result.label} score={result.score} />
+          <ScoreBadge label={result.label} score={result.score} lang={lang} />
           <p className="mt-1 text-xs text-slate-500">
-            {CONFIDENCE_TEXT[result.confidence]}
+            {t.confidence[result.confidence]}
           </p>
         </div>
       </div>
 
       {!result.claim.checkable && (
         <p className="mt-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-          Not scored:{" "}
-          {result.claim.notCheckableReason ??
-            "this statement is not a checkable factual claim."}
+          {t.notScoredPrefix}{" "}
+          {result.claim.notCheckableReason ?? t.notCheckableDefault}
         </p>
       )}
 
@@ -158,17 +149,14 @@ function ClaimCard({
       )}
 
       <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Evidence
+        {t.evidenceHeading}
       </h4>
       {result.evidence.length === 0 ? (
-        <p className="mt-2 text-sm text-slate-500">
-          No retained evidence. The result is limited to what could be
-          retrieved and verified.
-        </p>
+        <p className="mt-2 text-sm text-slate-500">{t.noRetainedEvidence}</p>
       ) : (
         <ul className="mt-2 space-y-3">
           {result.evidence.map((item) => (
-            <EvidenceRow key={item.id} item={item} />
+            <EvidenceRow key={item.id} item={item} lang={lang} />
           ))}
         </ul>
       )}
@@ -180,39 +168,44 @@ export interface ResultViewProps {
   overall: OverallResult;
   claims: ClaimResult[];
   slug?: string;
+  lang?: UiLang;
 }
 
-export function ResultView({ overall, claims, slug }: ResultViewProps) {
+export function ResultView({
+  overall,
+  claims,
+  slug,
+  lang = "en",
+}: ResultViewProps) {
+  const t = UI_TEXT[lang];
   return (
     <div className="space-y-5">
       <section
-        aria-label="Overall result"
+        aria-label={t.overallResult}
         className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
       >
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Overall result
+          {t.overallResult}
         </p>
         <div className="mt-2">
-          <ScoreBadge label={overall.label} score={overall.score} />
+          <ScoreBadge label={overall.label} score={overall.score} lang={lang} />
         </div>
         <p className="mt-2 text-sm text-slate-600">
-          {CONFIDENCE_TEXT[overall.confidence]}
-          {overall.partial
-            ? ". Partial result: at least one claim had insufficient evidence."
-            : "."}
+          {t.confidence[overall.confidence]}
+          {overall.partial ? t.partialSuffix : "."}
         </p>
         {slug && (
           <Link
             className="mt-3 inline-block text-sm font-medium text-blue-700 hover:underline"
             href={`/c/${slug}`}
           >
-            View full result and exports
+            {t.viewFullResult}
           </Link>
         )}
       </section>
 
       {claims.map((result, index) => (
-        <ClaimCard key={result.claim.id} result={result} index={index} />
+        <ClaimCard key={result.claim.id} result={result} index={index} lang={lang} />
       ))}
     </div>
   );

@@ -19,6 +19,7 @@ import {
   parseCheckSseEvent,
   type CheckSseEvent,
 } from "@/lib/api/sse-events";
+import { UI_TEXT, type UiLang } from "@/lib/i18n";
 import type { CuratedClaim } from "@/lib/replay/curated";
 import type {
   Claim,
@@ -29,14 +30,6 @@ import type {
 const subscribeToHydration = () => () => {};
 const getClientSnapshot = () => true;
 const getServerSnapshot = () => false;
-
-const STEP_LABELS: Record<string, string> = {
-  extract_claims: "Extract atomic claims",
-  generate_queries: "Generate search queries",
-  search: "Search and read sources",
-  classify_evidence: "Classify evidence",
-  explanation: "Write the explanation",
-};
 
 interface StepRow {
   step: string;
@@ -55,6 +48,7 @@ interface CheckFormProps {
   replayMode: boolean;
   curated: CuratedClaim[];
   replayRecordedAt?: string | null;
+  lang?: UiLang;
 }
 
 function formatDate(value: string): string {
@@ -85,7 +79,9 @@ export function CheckForm({
   replayMode,
   curated,
   replayRecordedAt,
+  lang = "en",
 }: CheckFormProps) {
+  const t = UI_TEXT[lang];
   const [inputMode, setInputMode] = useState<"text" | "url">("text");
   const [text, setText] = useState(replayMode ? (curated[0]?.claim ?? "") : "");
   const [url, setUrl] = useState("");
@@ -205,7 +201,7 @@ export function CheckForm({
             ? parsed.data
             : {
                 code: "INTERNAL",
-                message: "The check could not be started.",
+                message: t.errStart,
                 retryable: false,
               },
         );
@@ -215,7 +211,7 @@ export function CheckForm({
       if (!response.body) {
         setError({
           code: "INTERNAL",
-          message: "The browser could not read the progress stream.",
+          message: t.errStream,
           retryable: false,
         });
         return;
@@ -254,15 +250,14 @@ export function CheckForm({
       if (!sawTerminal) {
         setError({
           code: "INTERNAL",
-          message: "The check ended before a result was received.",
+          message: t.errIncomplete,
           retryable: true,
         });
       }
     } catch {
       setError({
         code: "INTERNAL",
-        message:
-          "The connection to the check service was interrupted. Try again.",
+        message: t.errInterrupted,
         retryable: true,
       });
     } finally {
@@ -274,16 +269,13 @@ export function CheckForm({
     <div className="space-y-6">
       {replayMode && (
         <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <h2 className="font-semibold">Replay mode</h2>
+          <h2 className="font-semibold">{t.replayTitle}</h2>
           <p className="mt-1">
-            Results recorded on{" "}
-            {replayRecordedAt ? formatDate(replayRecordedAt) : "an earlier date"}
-            ; live web not queried.
+            {t.replayRecordedOn}{" "}
+            {replayRecordedAt ? formatDate(replayRecordedAt) : t.replayEarlierDate}
+            {t.replayNotQueried}
           </p>
-          <p className="mt-1">
-            Replay mode accepts only the curated claims below. Free-text input
-            is rejected so no unrecorded request reaches a provider.
-          </p>
+          <p className="mt-1">{t.replayOnlyCurated}</p>
         </section>
       )}
 
@@ -298,15 +290,15 @@ export function CheckForm({
               className="block text-sm font-medium text-slate-800"
               htmlFor="curated-claim"
             >
-              Curated claim
+              {t.curatedLabel}
             </label>
             {curated.length === 0 ? (
               <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                No curated recordings are available. Add
+                {t.noCurated}{" "}
                 <code className="mx-1 rounded bg-amber-100 px-1">
                   fixtures/replay/index.json
-                </code>
-                and recorded responses to use replay mode.
+                </code>{" "}
+                {t.noCuratedSuffix}
               </p>
             ) : (
               <select
@@ -345,7 +337,7 @@ export function CheckForm({
                   role="tab"
                   type="button"
                 >
-                  {mode === "text" ? "Text" : "Article URL"}
+                  {mode === "text" ? t.tabText : t.tabUrl}
                 </button>
               ))}
             </div>
@@ -356,7 +348,7 @@ export function CheckForm({
                   className="block text-sm font-medium text-slate-800"
                   htmlFor="claim-text"
                 >
-                  Claim to check
+                  {t.claimLabel}
                 </label>
                 <textarea
                   className="mt-2 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
@@ -365,13 +357,13 @@ export function CheckForm({
                   maxLength={2000}
                   minLength={10}
                   onChange={(event) => setText(event.target.value)}
-                  placeholder="Paste a claim, for example: The economy grew by 2.1 percent last quarter."
+                  placeholder={t.claimPlaceholder}
                   required
                   rows={5}
                   value={text}
                 />
                 <p className="mt-1 text-xs text-slate-500">
-                  {trimmedLength} / 2000 characters. Minimum 10.
+                  {trimmedLength} / {t.claimCounter}
                 </p>
               </div>
             ) : (
@@ -380,7 +372,7 @@ export function CheckForm({
                   className="block text-sm font-medium text-slate-800"
                   htmlFor="claim-url"
                 >
-                  Article URL
+                  {t.urlLabel}
                 </label>
                 <input
                   className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
@@ -393,9 +385,7 @@ export function CheckForm({
                   type="url"
                   value={url}
                 />
-                <p className="mt-1 text-xs text-slate-500">
-                  Public http or https article link. Main text is extracted up to 20,000 characters.
-                </p>
+                <p className="mt-1 text-xs text-slate-500">{t.urlHelp}</p>
               </div>
             )}
           </div>
@@ -412,7 +402,7 @@ export function CheckForm({
             ) : (
               <Search aria-hidden="true" className="h-4 w-4" />
             )}
-            {running ? "Checking" : "Check claim"}
+            {running ? t.submitChecking : t.submitCheck}
           </button>
 
           {!running && (overall !== null || error !== null) && (
@@ -422,7 +412,7 @@ export function CheckForm({
               type="button"
             >
               <RotateCcw aria-hidden="true" className="h-4 w-4" />
-              Check another claim
+              {t.checkAnother}
             </button>
           )}
         </div>
@@ -437,7 +427,7 @@ export function CheckForm({
           <div>
             <p className="font-semibold">{error.code}</p>
             <p>{error.message}</p>
-            {error.retryable && <p className="mt-1">This may be temporary.</p>}
+            {error.retryable && <p className="mt-1">{t.temporaryError}</p>}
           </div>
         </div>
       )}
@@ -447,9 +437,9 @@ export function CheckForm({
           aria-live="polite"
           className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
         >
-          <h2 className="text-sm font-semibold text-slate-900">Progress</h2>
+          <h2 className="text-sm font-semibold text-slate-900">{t.progressTitle}</h2>
           {steps.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-500">Starting the check.</p>
+            <p className="mt-2 text-sm text-slate-500">{t.progressStarting}</p>
           ) : (
             <ol className="mt-3 space-y-2">
               {steps.map((row, index) => (
@@ -468,7 +458,7 @@ export function CheckForm({
                       className="h-4 w-4 text-emerald-600"
                     />
                   )}
-                  <span>{STEP_LABELS[row.step] ?? row.step}</span>
+                  <span>{t.steps[row.step] ?? row.step}</span>
                   {row.ms !== undefined && (
                     <span className="text-xs text-slate-400">{row.ms} ms</span>
                   )}
@@ -482,7 +472,7 @@ export function CheckForm({
       {claims.length > 0 && (
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-sm font-semibold text-slate-900">
-            Extracted claims
+            {t.extractedClaims}
           </h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
             {claims.map((claim) => (
@@ -490,7 +480,7 @@ export function CheckForm({
                 {claim.text}
                 {!claim.checkable && (
                   <span className="ml-2 text-xs text-slate-500">
-                    not scored
+                    {t.notScoredShort}
                   </span>
                 )}
               </li>
@@ -501,7 +491,12 @@ export function CheckForm({
 
       {overall && (
         <section aria-live="polite">
-          <ResultView claims={resultClaims} overall={overall} slug={slug ?? undefined} />
+          <ResultView
+            claims={resultClaims}
+            lang={lang}
+            overall={overall}
+            slug={slug ?? undefined}
+          />
         </section>
       )}
     </div>

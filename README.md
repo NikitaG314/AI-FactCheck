@@ -73,7 +73,7 @@ uv run pytest
 
 ## Known Limitations
 
-- English-only input in v1; non-English claims or pages are rejected with `LANGUAGE_UNSUPPORTED`.
+- English and Russian inputs are supported; other languages are rejected with `LANGUAGE_UNSUPPORTED`.
 - Image ingest is not enabled in this build.
 - Live E1-E6 model/provider comparison sweeps require live API keys and are not committed as live runs in this repository.
 - Automated analysis is not a substitute for professional fact-checking.

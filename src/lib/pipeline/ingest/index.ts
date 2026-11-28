@@ -1,9 +1,9 @@
 import type { CheckRequest } from "@/lib/api/check-request";
 import type { NormalizedInput } from "@/lib/pipeline/types";
-import { assertEnglish } from "./language";
+import { assertSupportedLanguage } from "./language";
 import { ingestUrl, type IngestUrlOptions } from "./url";
 
-export { assertEnglish, isEnglishText } from "./language";
+export { assertSupportedLanguage, isSupportedLanguage } from "./language";
 export { ingestUrl } from "./url";
 
 export async function ingestInput(
@@ -14,7 +14,7 @@ export async function ingestInput(
     return ingestUrl(request.url, options);
   }
 
-  assertEnglish(request.text);
+  assertSupportedLanguage(request.text);
   return {
     type: "text",
     text: request.text,

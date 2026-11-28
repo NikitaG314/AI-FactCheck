@@ -80,6 +80,7 @@ Single tracking file for completed and remaining work per `AGENTS.md` rule 17.
 - **7.4**: Footer disclaimer present on all pages via `src/app/layout.tsx`.
 - **7.5**: 3 standalone HTML samples exported to `docs/samples/`.
 - **Scoring & tier update**: Added consensus-aware sufficiency threshold (`D >= 3`, `agree >= 0.8`, `W >= 0.70`) in `scoring-config.ts` and `score.ts`, expanded `data/source-tiers.json` with established outlets/official domains, and updated `docs/architecture.md` and `src/app/how-it-works/page.tsx`.
+- **Russian language support**: Updated `src/lib/pipeline/ingest/language.ts` to accept English and Russian, updated Unicode tokenization (`/[^\p{L}\p{N}]+/u`) in `passages.ts` and `score.ts`, and updated pipeline prompts to preserve input language.
 
 ## Remaining
 
