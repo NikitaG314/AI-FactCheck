@@ -411,13 +411,13 @@ export async function runCheck(
     budgetUsd,
     maxSources: deps.maxSources,
     fetchPage: deps.fetchPage,
-    sourceConcurrency: deps.sourceConcurrency ?? 3,
+    sourceConcurrency: deps.sourceConcurrency ?? 2,
     emit,
   };
 
   const results = await mapWithConcurrency(
     claims,
-    deps.claimConcurrency ?? 3,
+    deps.claimConcurrency ?? 2,
     (claim) => runClaim(claim, ctx),
   );
 

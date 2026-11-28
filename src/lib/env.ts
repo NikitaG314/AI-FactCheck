@@ -1,5 +1,8 @@
 import { z } from "zod/v4";
 
+const DEFAULT_MODELS =
+  "openrouter/free,google/gemini-2.5-flash-lite,mistralai/mistral-nemo";
+
 const envSchema = z.object({
   // Database
   DATABASE_URL: z.string().min(1),
@@ -9,9 +12,9 @@ const envSchema = z.object({
   OPENROUTER_API_KEY: z.string().optional(),
 
   // Model slugs (comma-separated for ordered fallbacks)
-  MODEL_FAST: z.string().default("google/gemini-2.0-flash-001"),
-  MODEL_STRONG: z.string().default("google/gemini-2.5-pro-preview"),
-  MODEL_VISION: z.string().default("google/gemini-2.0-flash-001"),
+  MODEL_FAST: z.string().default(DEFAULT_MODELS),
+  MODEL_STRONG: z.string().default(DEFAULT_MODELS),
+  MODEL_VISION: z.string().default(DEFAULT_MODELS),
 
   // Stub provider keys (not used in v1)
   ANTHROPIC_API_KEY: z.string().optional(),

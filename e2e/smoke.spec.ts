@@ -87,7 +87,9 @@ test("submits a text claim and shows a result card", async ({ page }) => {
     page.getByRole("region", { name: "Overall result" }),
   ).toBeVisible();
   await expect(page.getByText("Supported", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("92")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Overall result" }).getByText("92"),
+  ).toBeVisible();
   await expect(page.getByText("example.com")).toBeVisible();
   await expect(
     page.getByRole("link", { name: "View full result and exports" }),

@@ -1,0 +1,21 @@
+{
+  "kind": "page_fetch",
+  "key": "8ad4c71c596aa7f0465fdd440df6a47d9ec4d8eb2515ad804f497dd8bc4c787e",
+  "request": {
+    "url": "https://reuters.com/fact-check/great-wall-moon",
+    "claim": "The Great Wall of China is visible from the Moon with the naked eye.",
+    "maxChars": 4000
+  },
+  "response": {
+    "title": "",
+    "fullText": false,
+    "passages": [
+      {
+        "text": "Astronauts and space agencies have repeatedly confirmed the Great Wall cannot be seen from the Moon without optical aid.",
+        "score": 0.8320502943378437,
+        "index": 0
+      }
+    ]
+  },
+  "recordedAt": "2026-11-28T13:19:00.661Z"
+}

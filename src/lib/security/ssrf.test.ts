@@ -1,6 +1,8 @@
+import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
 import {
   assertUrlAllowed,
+  defaultTransport,
   isBlockedIp,
   parseIpv4Loose,
   parseIpv6,
@@ -278,5 +280,39 @@ describe("safeFetch", () => {
 
     expect(result.isPdf).toBe(true);
     expect(result.body).toBeInstanceOf(Uint8Array);
+  });
+});
+
+describe("defaultTransport", () => {
+  it("connects through the pinned address when Node asks for all addresses", async () => {
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { "content-type": "text/html" });
+      response.end("<html><body>pinned lookup works</body></html>");
+    });
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", resolve);
+    });
+
+    const address = server.address();
+    const port =
+      typeof address === "object" && address !== null ? address.port : 0;
+
+    try {
+      const response = await defaultTransport.request(
+        new URL(`http://127.0.0.1:${port}/`),
+        ["127.0.0.1"],
+        { timeoutMs: 2_000, maxBytes: 10_000 },
+      );
+
+      expect(response.statusCode).toBe(200);
+      expect(Buffer.from(response.body).toString("utf8")).toContain(
+        "pinned lookup works",
+      );
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        server.close((err) => (err ? reject(err) : resolve()));
+      });
+    }
   });
 });

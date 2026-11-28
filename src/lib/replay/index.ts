@@ -1,5 +1,5 @@
 import { ReplayStore } from "./store";
-import type { ReplayMode, ReplayScope, ReplayStoreConfig } from "./types";
+import type { ReplayMode, ReplayScope } from "./types";
 
 export type {
   PageReplayRequest,
@@ -25,10 +25,6 @@ function parseScope(value: string | undefined): ReplayScope {
   return value === "search_fetch" ? "search_fetch" : "all";
 }
 
-export function createReplayStore(config: ReplayStoreConfig = {}): ReplayStore {
-  return new ReplayStore(config);
-}
-
 let singleton: ReplayStore | undefined;
 
 /**
@@ -44,8 +40,4 @@ export function getReplayStore(): ReplayStore {
     });
   }
   return singleton;
-}
-
-export function resetReplayStore(): void {
-  singleton = undefined;
 }

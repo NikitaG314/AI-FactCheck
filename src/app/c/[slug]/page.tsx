@@ -61,22 +61,17 @@ export default async function ResultPage({
           </p>
         )}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <a
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-            download
-            href={`/api/c/${check.slug}/export?format=json`}
-          >
-            <Download aria-hidden="true" className="h-4 w-4" />
-            Export JSON
-          </a>
-          <a
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-            download
-            href={`/api/c/${check.slug}/export?format=html`}
-          >
-            <Download aria-hidden="true" className="h-4 w-4" />
-            Export HTML
-          </a>
+          {(["json", "html"] as const).map((format) => (
+            <a
+              key={format}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              download
+              href={`/api/c/${check.slug}/export?format=${format}`}
+            >
+              <Download aria-hidden="true" className="h-4 w-4" />
+              Export {format.toUpperCase()}
+            </a>
+          ))}
           <DeleteCheckButton slug={check.slug} />
         </div>
       </header>

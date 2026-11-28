@@ -32,6 +32,7 @@ services:
         required: false
     environment:
       DATABASE_URL: postgres://postgres:postgres@db:5432/factcheck
+      REPLAY_MODE: ${REPLAY_MODE:-off}
 
   # --- Dev server (hot reload) ---
   app-dev:
@@ -53,6 +54,7 @@ services:
         required: false
     environment:
       DATABASE_URL: postgres://postgres:postgres@db:5432/factcheck
+      REPLAY_MODE: ${REPLAY_MODE:-off}
 
   # --- Tools (ad hoc commands) ---
   tools:
@@ -68,6 +70,7 @@ services:
         required: false
     environment:
       DATABASE_URL: postgres://postgres:postgres@db:5432/factcheck
+      REPLAY_MODE: ${REPLAY_MODE:-off}
 
   # --- Evals ---
   evals:
@@ -83,6 +86,7 @@ services:
         required: false
     environment:
       DATABASE_URL: postgres://postgres:postgres@db:5432/factcheck
+      REPLAY_MODE: ${REPLAY_MODE:-off}
 
 volumes:
   pgdata:

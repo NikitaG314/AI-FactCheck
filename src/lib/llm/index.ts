@@ -45,19 +45,35 @@ function isSchemaError(err: unknown): boolean {
   );
 }
 
-function isTransientProviderError(err: unknown): boolean {
+/**
+ * True when the next model in the fallback list should be tried: rate limits,
+ * server errors, timeouts, and models the gateway refuses to serve for this
+ * account (403/404, for example a provider blocked by a data policy).
+ */
+function shouldTryNextModel(err: unknown): boolean {
   if (err instanceof Error && err.name === "AbortError") {
     return true;
   }
   if (APICallError.isInstance(err)) {
     const status = err.statusCode;
-    if (status === 429 || (status !== undefined && status >= 500)) {
+    if (
+      status === 402 ||
+      status === 403 ||
+      status === 404 ||
+      status === 429 ||
+      (status !== undefined && status >= 500)
+    ) {
       return true;
     }
   }
   if (err instanceof Error) {
     const msg = err.message.toLowerCase();
     if (
+      msg.includes("402") ||
+      msg.includes("in-flight") ||
+      msg.includes("available credits") ||
+      msg.includes("403") ||
+      msg.includes("404") ||
       msg.includes("429") ||
       msg.includes("rate limit") ||
       msg.includes("timeout") ||
@@ -79,7 +95,7 @@ function isTransientProviderError(err: unknown): boolean {
  * Behavior per architecture.md section 3:
  * 1. Calls the first model in the role's ordered list.
  * 2. On schema validation failure: retries once with the validation error appended.
- * 3. On 5xx, 429, or timeout: moves to the next model in the list.
+ * 3. On 5xx, 429, 403, 404, or timeout: moves to the next model in the list.
  * 4. If all models are exhausted: throws PipelineError with code LLM_FAILED.
  */
 export async function generateStructuredObject<T>(
@@ -158,7 +174,7 @@ export async function generateStructuredObject<T>(
             throw retryErr;
           }
           lastError = retryErr;
-          if (!isTransientProviderError(retryErr)) {
+          if (!shouldTryNextModel(retryErr)) {
             throw new PipelineError({
               step: "llm",
               code: "LLM_FAILED",
@@ -176,7 +192,7 @@ export async function generateStructuredObject<T>(
       }
 
       // Transient error (429, 5xx, timeout): move to next model in fallback list
-      if (isTransientProviderError(err)) {
+      if (shouldTryNextModel(err)) {
         totalRetries += 1;
         continue;
       }

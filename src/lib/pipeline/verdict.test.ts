@@ -44,6 +44,13 @@ function evidence(id: string, domain: string): EvidenceItem {
 const evidenceItems = [evidence("e1", "a.example"), evidence("e2", "b.example")];
 
 describe("validateExplanation", () => {
+  it("accepts comma-separated citation groups like [e1, e2]", () => {
+    const result = validateExplanation(
+      "Other passages do not provide information about the Eiffel Tower's length [e1, e2].",
+      new Set(["e1", "e2"]),
+    );
+    expect(result.ok).toBe(true);
+  });
   const allowed = new Set(["e1", "e2"]);
 
   it("accepts a short explanation that cites known IDs in every sentence", () => {
@@ -99,6 +106,31 @@ describe("generateExplanation", () => {
     expect(llm.calls[0]?.schemaName).toBe("ClaimExplanation");
   });
 
+  it("retries once with the validation error when a sentence has no citation", async () => {
+    let call = 0;
+    const llm = createMockLLM({
+      respond: () => {
+        call += 1;
+        return call === 1
+          ? { explanation: "Evidence supports the claim. A source agrees [e1]." }
+          : {
+              explanation:
+                "Evidence supports the claim [e1]. A source agrees [e2].",
+            };
+      },
+    });
+
+    const result = await generateExplanation(claim, score, evidenceItems, {
+      llm,
+    });
+
+    expect(llm.calls).toHaveLength(2);
+    expect(llm.calls[1]?.prompt.prompt).toContain(
+      "Previous attempt failed validation",
+    );
+    expect(result.data).toContain("[e2]");
+  });
+
   it("rejects an explanation that references an unknown evidence ID", async () => {
     const llm = createMockLLM({
       respond: () => ({
@@ -108,7 +140,7 @@ describe("generateExplanation", () => {
 
     await expect(
       generateExplanation(claim, score, evidenceItems, { llm }),
-    ).rejects.toMatchObject({ code: "LLM_FAILED" });
+    ).rejects.toMatchObject({ cause: { code: "LLM_FAILED" } });
   });
 
   it("rejects when there is no evidence", async () => {

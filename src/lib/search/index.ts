@@ -24,24 +24,12 @@ export { TavilyProvider } from "./tavily";
 export function createSearchProviders(
   env: Record<string, string | undefined> = process.env,
 ): SearchProvider[] {
-  const providers: SearchProvider[] = [];
-
-  const tavily = new TavilyProvider(env["TAVILY_API_KEY"]);
-  if (tavily.isConfigured) {
-    providers.push(tavily);
-  }
-
-  const serper = new SerperProvider(env["SERPER_API_KEY"]);
-  if (serper.isConfigured) {
-    providers.push(serper);
-  }
-
-  const exa = new ExaProvider(env["EXA_API_KEY"]);
-  if (exa.isConfigured) {
-    providers.push(exa);
-  }
-
-  return providers;
+  const isReplay = env["REPLAY_MODE"] === "replay";
+  return [
+    new TavilyProvider(env["TAVILY_API_KEY"]),
+    new SerperProvider(env["SERPER_API_KEY"]),
+    new ExaProvider(env["EXA_API_KEY"]),
+  ].filter((provider) => isReplay || provider.isConfigured);
 }
 
 /**

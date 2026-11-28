@@ -30,6 +30,20 @@ export type ExplanationValidation =
   | { ok: true; explanation: string }
   | { ok: false; reason: string };
 
+const CITATION_GROUP_RE = /\[(e\d+(?:\s*,\s*e\d+)*)\]/g;
+
+function extractCitationIds(text: string): string[] {
+  const ids: string[] = [];
+  for (const match of text.matchAll(CITATION_GROUP_RE)) {
+    const group = match[1];
+    if (!group) continue;
+    for (const id of group.split(",")) {
+      ids.push(id.trim());
+    }
+  }
+  return ids;
+}
+
 export function validateExplanation(
   explanation: string,
   allowedIds: Set<string>,
@@ -47,9 +61,7 @@ export function validateExplanation(
     };
   }
 
-  const citedIds = [
-    ...trimmed.matchAll(/\[(e\d+)\]/g),
-  ].map((match) => match[1]);
+  const citedIds = extractCitationIds(trimmed);
 
   if (citedIds.length === 0) {
     return {
@@ -59,10 +71,10 @@ export function validateExplanation(
   }
 
   for (const id of citedIds) {
-    if (id === undefined || !allowedIds.has(id)) {
+    if (!allowedIds.has(id)) {
       return {
         ok: false,
-        reason: `Explanation references unknown evidence ID "${id ?? ""}"`,
+        reason: `Explanation references unknown evidence ID "${id}"`,
       };
     }
   }
@@ -73,7 +85,7 @@ export function validateExplanation(
     .filter((sentence) => sentence.length > 0);
 
   for (const sentence of sentences) {
-    if (!/\[e\d+\]/.test(sentence)) {
+    if (extractCitationIds(sentence).length === 0) {
       return {
         ok: false,
         reason: `Sentence does not cite an evidence ID: "${sentence.slice(0, 80)}"`,
@@ -110,17 +122,15 @@ export async function generateExplanation(
 
   const allowedIds = new Set(evidence.map((item) => item.id));
 
-  const output = await executeLlmStep({
-    step: "explanation",
-    meta: { claimId: claim.id, evidenceCount: evidence.length },
-    call: () =>
-      generateStructuredObject({
-        role: "strong",
-        schema: ExplanationSchema,
-        schemaName: CLAIM_EXPLANATION_SCHEMA_NAME,
-        prompt: {
-          system: CLAIM_EXPLANATION_SYSTEM,
-          prompt: buildClaimExplanationPrompt({
+  const requestExplanation = (suffix: string) =>
+    generateStructuredObject({
+      role: "strong",
+      schema: ExplanationSchema,
+      schemaName: CLAIM_EXPLANATION_SCHEMA_NAME,
+      prompt: {
+        system: CLAIM_EXPLANATION_SYSTEM,
+        prompt:
+          buildClaimExplanationPrompt({
             claim: claim.text,
             score: score.score,
             label: score.label,
@@ -133,27 +143,45 @@ export async function generateExplanation(
               quote: item.quote,
               rationale: item.rationale,
             })),
-          }),
-        },
-        provider: deps.llm,
-        roleModels: deps.roleModels,
-        signal: deps.signal,
-      }),
+          }) + suffix,
+      },
+      provider: deps.llm,
+      roleModels: deps.roleModels,
+      signal: deps.signal,
+    });
+
+  const output = await executeLlmStep({
+    step: "explanation",
+    meta: { claimId: claim.id, evidenceCount: evidence.length },
+    call: async () => {
+      const first = await requestExplanation("");
+      const firstCheck = validateExplanation(first.data.explanation, allowedIds);
+      if (firstCheck.ok) {
+        return { ...first, data: { explanation: firstCheck.explanation } };
+      }
+
+      // The output parsed but broke the citation rules. Retry once with the
+      // exact rule that failed, then fail the step if it still breaks them.
+      const retry = await requestExplanation(
+        `\n\n[Previous attempt failed validation: ${firstCheck.reason}. Every sentence must cite at least one of these evidence IDs: ${[...allowedIds].join(", ")}.]`,
+      );
+      const retryCheck = validateExplanation(retry.data.explanation, allowedIds);
+      if (!retryCheck.ok) {
+        throw new PipelineError({
+          step: "explanation",
+          code: "LLM_FAILED",
+          message: retryCheck.reason,
+          retryable: false,
+        });
+      }
+
+      return {
+        ...retry,
+        data: { explanation: retryCheck.explanation },
+        retries: first.retries + retry.retries + 1,
+      };
+    },
   });
 
-  const validation = validateExplanation(
-    output.data.explanation,
-    allowedIds,
-  );
-
-  if (!validation.ok) {
-    throw new PipelineError({
-      step: "explanation",
-      code: "LLM_FAILED",
-      message: validation.reason,
-      retryable: false,
-    });
-  }
-
-  return { data: validation.explanation, trace: output.trace };
+  return { data: output.data.explanation, trace: output.trace };
 }

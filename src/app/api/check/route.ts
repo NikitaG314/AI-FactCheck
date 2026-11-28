@@ -8,6 +8,7 @@ import {
 import { env } from "@/lib/env";
 import { getLLMProvider } from "@/lib/llm";
 import { runCheck, type PipelineEvent } from "@/lib/pipeline/run";
+import { ingestInput } from "@/lib/pipeline/ingest";
 import type { NormalizedInput } from "@/lib/pipeline/types";
 import { getReplayStore } from "@/lib/replay";
 import {
@@ -69,6 +70,14 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   const replayStore = getReplayStore();
   if (env.REPLAY_MODE === "replay") {
+    if ("url" in parsed.data) {
+      return errorResponse(
+        "INPUT_INVALID",
+        "Replay mode only accepts claims from the curated list. Live web access is disabled.",
+        false,
+        400,
+      );
+    }
     const curated = await loadCuratedClaims(env.REPLAY_DIR);
     if (!findCuratedClaim(curated, parsed.data.text)) {
       return errorResponse(
@@ -78,6 +87,15 @@ export async function POST(request: NextRequest): Promise<Response> {
         400,
       );
     }
+  }
+
+  let input: NormalizedInput;
+  try {
+    input = await ingestInput(parsed.data, { signal: request.signal });
+  } catch (err) {
+    const payload = toErrorPayload(err);
+    const status = payload.code === "FETCH_BLOCKED" ? 422 : 400;
+    return errorResponse(payload.code, payload.message, payload.retryable, status);
   }
 
   const gate = getCheckGate();
@@ -104,8 +122,9 @@ export async function POST(request: NextRequest): Promise<Response> {
   let created: { id: string; slug: string };
   try {
     created = await createRunningCheck(db, {
-      inputType: "text",
-      inputText: parsed.data.text,
+      inputType: input.type,
+      inputText: input.text,
+      sourceUrl: input.sourceUrl ?? null,
     });
   } catch {
     release();
@@ -116,11 +135,6 @@ export async function POST(request: NextRequest): Promise<Response> {
       500,
     );
   }
-
-  const input: NormalizedInput = {
-    type: "text",
-    text: parsed.data.text,
-  };
 
   let released = false;
   const releaseOnce = (): void => {

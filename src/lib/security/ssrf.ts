@@ -502,7 +502,7 @@ function headerValue(
   return value;
 }
 
-const defaultTransport: HttpTransport = {
+export const defaultTransport: HttpTransport = {
   request(url, addresses, options) {
     return new Promise<HttpTransportResponse>((resolve, reject) => {
       const isHttps = url.protocol === "https:";
@@ -527,13 +527,24 @@ const defaultTransport: HttpTransport = {
         resolve(response);
       };
 
-      const pinnedLookup: LookupFunction = (_hostname, _lookupOptions, callback) => {
+      // Node asks for all addresses (`all: true`) so it can try each one.
+      // Returning a single address in that mode fails with
+      // ERR_INVALID_IP_ADDRESS and every fetch would fall back to snippets.
+      const pinnedLookup: LookupFunction = (
+        _hostname,
+        lookupOptions,
+        callback,
+      ) => {
         const address = addresses[0];
         if (address === undefined) {
           callback(new Error("No validated address available"), "", 0);
           return;
         }
         const family = address.includes(":") ? 6 : 4;
+        if (lookupOptions.all) {
+          callback(null, [{ address, family }]);
+          return;
+        }
         callback(null, address, family);
       };
 

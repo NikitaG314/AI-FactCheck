@@ -1,0 +1,26 @@
+{
+  "kind": "search",
+  "key": "ab42f4d793401f570ff76888676b75c9c8ef2e60be0f324a31568198ed943279",
+  "request": {
+    "provider": "exa",
+    "query": "The Great Wall of China is visible from the Moon with the naked eye.",
+    "maxResults": null
+  },
+  "response": [
+    {
+      "url": "https://www.nasa.gov/vision/space/workinginspace/great_wall.html",
+      "title": "NASA: China's Wall Less Great in View from Space",
+      "snippet": "The Great Wall of China is not visible from the Moon with the unaided human eye, and is barely discernible even from low Earth orbit.",
+      "provider": "exa",
+      "rank": 1
+    },
+    {
+      "url": "https://www.reuters.com/fact-check/great-wall-moon",
+      "title": "Fact Check: Great Wall Visibility",
+      "snippet": "Astronauts and space agencies have repeatedly confirmed the Great Wall cannot be seen from the Moon without optical aid.",
+      "provider": "exa",
+      "rank": 2
+    }
+  ],
+  "recordedAt": "2026-11-28T13:19:00.658Z"
+}

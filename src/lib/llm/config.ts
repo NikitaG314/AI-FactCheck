@@ -6,6 +6,11 @@ import type { LLMProvider, LLMRole } from "./types";
 
 export type RoleModelMap = Record<LLMRole, string[]>;
 
+// Free models are tried first. The two paid models are cheap last resorts
+// because free tiers are frequently rate-limited upstream.
+const DEFAULT_MODELS =
+  "openrouter/free,google/gemini-2.5-flash-lite,mistralai/mistral-nemo";
+
 function parseModelList(raw: string | undefined, fallback: string): string[] {
   const value = raw && raw.trim().length > 0 ? raw : fallback;
   return value
@@ -20,15 +25,9 @@ function parseModelList(raw: string | undefined, fallback: string): string[] {
  */
 export function getRoleModels(overrides?: Partial<RoleModelMap>): RoleModelMap {
   return {
-    fast:
-      overrides?.fast ??
-      parseModelList(process.env["MODEL_FAST"], "google/gemini-2.0-flash-001"),
-    strong:
-      overrides?.strong ??
-      parseModelList(process.env["MODEL_STRONG"], "google/gemini-2.5-pro-preview"),
-    vision:
-      overrides?.vision ??
-      parseModelList(process.env["MODEL_VISION"], "google/gemini-2.0-flash-001"),
+    fast: overrides?.fast ?? parseModelList(process.env["MODEL_FAST"], DEFAULT_MODELS),
+    strong: overrides?.strong ?? parseModelList(process.env["MODEL_STRONG"], DEFAULT_MODELS),
+    vision: overrides?.vision ?? parseModelList(process.env["MODEL_VISION"], DEFAULT_MODELS),
   };
 }
 

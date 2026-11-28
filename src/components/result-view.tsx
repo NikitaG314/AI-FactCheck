@@ -32,10 +32,6 @@ const CONFIDENCE_TEXT: Record<Confidence, string> = {
   high: "High confidence",
 };
 
-function labelClass(label: Label): string {
-  return LABEL_STYLES[label];
-}
-
 function formatDate(value: string): string {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime())
@@ -59,7 +55,7 @@ function ScoreBadge({
         <span className="text-sm text-slate-500">out of 100</span>
       )}
       <span
-        className={`rounded-full border px-3 py-1 text-sm font-semibold ${labelClass(label)}`}
+        className={`rounded-full border px-3 py-1 text-sm font-semibold ${LABEL_STYLES[label]}`}
       >
         {LABEL_TEXT[label]}
       </span>

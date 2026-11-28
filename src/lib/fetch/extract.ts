@@ -49,7 +49,7 @@ function metaContent(
     const element = document.querySelector(selector);
     const content =
       element?.getAttribute("content") ?? element?.getAttribute("datetime");
-    if (content !== null && content !== undefined && content.trim().length > 0) {
+    if (content && content.trim().length > 0) {
       return content.trim();
     }
   }

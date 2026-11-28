@@ -1,0 +1,21 @@
+{
+  "kind": "page_fetch",
+  "key": "5580660cb6f07678212b0115d7c8ed370251952f8cc51892be531a3efe73d48f",
+  "request": {
+    "url": "https://britannica.com/science/boiling-point",
+    "claim": "Water boils at 100 degrees Celsius at standard atmospheric pressure.",
+    "maxChars": 4000
+  },
+  "response": {
+    "title": "",
+    "fullText": false,
+    "passages": [
+      {
+        "text": "The normal boiling point of water is 100 degrees Celsius at 1 atmosphere of pressure.",
+        "score": 1.6666666666666667,
+        "index": 0
+      }
+    ]
+  },
+  "recordedAt": "2026-11-28T13:19:00.649Z"
+}

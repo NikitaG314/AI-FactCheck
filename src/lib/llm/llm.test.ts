@@ -14,7 +14,7 @@ vi.mock("ai", async (importOriginal) => {
   const actual = await importOriginal<typeof import("ai")>();
   return {
     ...actual,
-    generateObject: vi.fn(),
+    generateText: vi.fn(),
   };
 });
 
@@ -29,9 +29,9 @@ describe("OpenRouterProvider", () => {
   });
 
   it("returns structured data, usage, and reported OpenRouter cost", async () => {
-    const { generateObject } = await import("ai");
-    vi.mocked(generateObject).mockResolvedValueOnce({
-      object: { claim: "The Earth orbits the Sun", checkable: true },
+    const { generateText } = await import("ai");
+    vi.mocked(generateText).mockResolvedValueOnce({
+      output: { claim: "The Earth orbits the Sun", checkable: true },
       usage: {
         inputTokens: 120,
         outputTokens: 30,
@@ -63,9 +63,9 @@ describe("OpenRouterProvider", () => {
   });
 
   it("falls back to local price table when OpenRouter cost is absent", async () => {
-    const { generateObject } = await import("ai");
-    vi.mocked(generateObject).mockResolvedValueOnce({
-      object: { claim: "Water boils at 100C", checkable: true },
+    const { generateText } = await import("ai");
+    vi.mocked(generateText).mockResolvedValueOnce({
+      output: { claim: "Water boils at 100C", checkable: true },
       usage: {
         inputTokens: 1000,
         outputTokens: 500,
@@ -185,6 +185,70 @@ describe("generateStructuredObject failover and retry", () => {
     expect(res.retries).toBe(1);
   });
 
+  it("moves to next model when the gateway refuses a model (404)", async () => {
+    const triedModels: string[] = [];
+    const mockProvider: LLMProvider = {
+      name: "mock",
+      supportsVision: true,
+      async generateObject(args) {
+        triedModels.push(args.model);
+        if (args.model === "blocked-model") {
+          throw new Error("404 0 endpoints available matching data policy");
+        }
+        return {
+          data: { claim: "Fallback succeeded", checkable: true } as never,
+          usage: { tokensIn: 15, tokensOut: 8 },
+          costUsd: 0.0002,
+          model: args.model,
+        };
+      },
+    };
+
+    const res = await generateStructuredObject({
+      role: "fast",
+      schema: sampleSchema,
+      prompt: { prompt: "Test" },
+      provider: mockProvider,
+      roleModels: { fast: ["blocked-model", "model-fallback"] },
+    });
+
+    expect(triedModels).toEqual(["blocked-model", "model-fallback"]);
+    expect(res.model).toBe("model-fallback");
+  });
+
+  it("moves to next model on OpenRouter in-flight credit 402 error", async () => {
+    const triedModels: string[] = [];
+    const mockProvider: LLMProvider = {
+      name: "mock",
+      supportsVision: true,
+      async generateObject(args) {
+        triedModels.push(args.model);
+        if (args.model === "model-primary") {
+          throw new Error(
+            "This request would exceed your available credits given your current in-flight requests.",
+          );
+        }
+        return {
+          data: { claim: "Fallback succeeded", checkable: true } as never,
+          usage: { tokensIn: 15, tokensOut: 8 },
+          costUsd: 0.0002,
+          model: args.model,
+        };
+      },
+    };
+
+    const res = await generateStructuredObject({
+      role: "fast",
+      schema: sampleSchema,
+      prompt: { prompt: "Test" },
+      provider: mockProvider,
+      roleModels: { fast: ["model-primary", "model-fallback"] },
+    });
+
+    expect(triedModels).toEqual(["model-primary", "model-fallback"]);
+    expect(res.model).toBe("model-fallback");
+  });
+
   it("throws LLM_FAILED when all fallback models are exhausted", async () => {
     const mockProvider: LLMProvider = {
       name: "mock",
@@ -231,6 +295,28 @@ describe("stub providers and config", () => {
       ).rejects.toMatchObject({ code: "PROVIDER_NOT_IMPLEMENTED" });
     },
   );
+
+  it("defaults every role to the free router when env is unset", () => {
+    const keys = ["MODEL_FAST", "MODEL_STRONG", "MODEL_VISION"] as const;
+    const prev = keys.map((key) => process.env[key]);
+    for (const key of keys) delete process.env[key];
+    try {
+      const defaults = [
+        "openrouter/free",
+        "google/gemini-2.5-flash-lite",
+        "mistralai/mistral-nemo",
+      ];
+      expect(getRoleModels()).toEqual({
+        fast: defaults,
+        strong: defaults,
+        vision: defaults,
+      });
+    } finally {
+      keys.forEach((key, i) => {
+        if (prev[i] !== undefined) process.env[key] = prev[i];
+      });
+    }
+  });
 
   it("parses comma-separated fallback models from env", () => {
     const prev = process.env["MODEL_FAST"];

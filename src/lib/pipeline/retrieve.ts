@@ -93,31 +93,17 @@ async function loadSource(
 
   const live = async (): Promise<PageLoad> => {
     const page = await fetchPage(result.url);
-
-    if (page.isPdf === true || page.text.trim().length === 0) {
-      return {
-        title: page.title,
-        publishedAt: page.publishedAt,
-        fullText: false,
-        passages: snippetPassages(result.snippet, args.claim.text),
-      };
-    }
-
-    const passages = selectPassages(page.text, args.claim.text);
-    if (passages.length === 0) {
-      return {
-        title: page.title,
-        publishedAt: page.publishedAt,
-        fullText: false,
-        passages: snippetPassages(result.snippet, args.claim.text),
-      };
-    }
+    const passages =
+      page.isPdf === true ? [] : selectPassages(page.text, args.claim.text);
 
     return {
       title: page.title,
       publishedAt: page.publishedAt,
-      fullText: true,
-      passages,
+      fullText: passages.length > 0,
+      passages:
+        passages.length > 0
+          ? passages
+          : snippetPassages(result.snippet, args.claim.text),
     };
   };
 

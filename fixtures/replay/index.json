@@ -1,0 +1,27 @@
+[
+  {
+    "id": "c001",
+    "claim": "Water boils at 100 degrees Celsius at standard atmospheric pressure.",
+    "recorded_at": "2026-11-28T12:00:00.000Z"
+  },
+  {
+    "id": "c002",
+    "claim": "The Great Wall of China is visible from the Moon with the naked eye.",
+    "recorded_at": "2026-11-28T12:00:00.000Z"
+  },
+  {
+    "id": "c003",
+    "claim": "The James Webb Space Telescope launched in December 2021.",
+    "recorded_at": "2026-11-28T12:00:00.000Z"
+  },
+  {
+    "id": "c004",
+    "claim": "Humans only use ten percent of their brains.",
+    "recorded_at": "2026-11-28T12:00:00.000Z"
+  },
+  {
+    "id": "c005",
+    "claim": "An unpublished internal memo proves a secret underground city exists beneath Antarctica.",
+    "recorded_at": "2026-11-28T12:00:00.000Z"
+  }
+]

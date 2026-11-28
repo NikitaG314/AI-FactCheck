@@ -1,0 +1,26 @@
+{
+  "kind": "search",
+  "key": "d3a6756390ad228cbd84f4f17be0da838a4bd477e4eadfd2a1f2c0cb6b2d631f",
+  "request": {
+    "provider": "tavily",
+    "query": "Water boils at 100 degrees Celsius at standard atmospheric pressure.",
+    "maxResults": null
+  },
+  "response": [
+    {
+      "url": "https://www.nist.gov/pml/water-boiling-point",
+      "title": "NIST Reference: Boiling Point of Water",
+      "snippet": "At standard atmospheric pressure of 101.325 kPa, pure water boils at 100 degrees Celsius (212 degrees Fahrenheit).",
+      "provider": "tavily",
+      "rank": 1
+    },
+    {
+      "url": "https://www.britannica.com/science/boiling-point",
+      "title": "Boiling Point | Britannica",
+      "snippet": "The normal boiling point of water is 100 degrees Celsius at 1 atmosphere of pressure.",
+      "provider": "tavily",
+      "rank": 2
+    }
+  ],
+  "recordedAt": "2026-11-28T13:19:00.643Z"
+}

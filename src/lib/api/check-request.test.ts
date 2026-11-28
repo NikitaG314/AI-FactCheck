@@ -31,4 +31,15 @@ describe("parseCheckRequest", () => {
       expect(result.message).toContain("at most 2000");
     }
   });
+
+  it("accepts valid http/https URLs and rejects invalid schemes", () => {
+    expect(parseCheckRequest({ url: " https://example.com/news " })).toEqual({
+      ok: true,
+      data: { url: "https://example.com/news" },
+    });
+    expect(parseCheckRequest({ url: "ftp://example.com/file" })).toMatchObject({
+      ok: false,
+    });
+    expect(parseCheckRequest({ url: "not-a-url" })).toMatchObject({ ok: false });
+  });
 });

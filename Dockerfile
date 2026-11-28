@@ -1,10 +1,11 @@
 # Build stages:
-# base    - pinned Node.js + pnpm + uv
-# deps    - install production dependencies
-# dev     - development server with hot reload
-# tools   - full toolchain for tests, linting, eval
-# build   - Next.js production build
-# runner  - minimal production image
+# base          - pinned Node.js + pnpm + uv
+# deps          - install all dependencies
+# dev           - development server with hot reload
+# tools         - full toolchain for tests, linting, eval
+# build         - Next.js production build
+# migrator-deps - production-only node_modules for migrate.mjs
+# runner        - minimal production image
 
 # --- base ---
 FROM node:22.16-slim AS base
@@ -46,6 +47,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV DATABASE_URL=postgres://postgres:postgres@localhost:5432/factcheck
 RUN pnpm build
 
+# --- migrator-deps ---
+FROM base AS migrator-deps
+COPY package.json pnpm-lock.yaml .npmrc* ./
+RUN pnpm install --frozen-lockfile --prod
+
 # --- runner ---
 FROM node:22.16-slim AS runner
 WORKDIR /app
@@ -56,6 +62,8 @@ RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
 COPY --from=build /app/.next/standalone ./
+# Full prod node_modules must be copied AFTER standalone to overwrite its trimmed set
+COPY --from=migrator-deps /app/node_modules ./node_modules
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
 

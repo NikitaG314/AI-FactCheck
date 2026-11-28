@@ -1,0 +1,21 @@
+{
+  "kind": "page_fetch",
+  "key": "4d27f062ecd35547edf22a33912f526fef7056e1510ee2df9ba4760e2ad44dc0",
+  "request": {
+    "url": "https://nature.com/articles/brain-imaging-review",
+    "claim": "Humans only use ten percent of their brains.",
+    "maxChars": 4000
+  },
+  "response": {
+    "title": "",
+    "fullText": false,
+    "passages": [
+      {
+        "text": "Functional MRI confirms widespread activity across the human brain even during simple tasks, not ten percent.",
+        "score": 0.5345224838248488,
+        "index": 0
+      }
+    ]
+  },
+  "recordedAt": "2026-11-28T13:19:00.679Z"
+}

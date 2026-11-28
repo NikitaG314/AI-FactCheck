@@ -1,0 +1,21 @@
+{
+  "kind": "page_fetch",
+  "key": "22a862127be7fa4ca00e9afd2c369fcbb2ddaac5705704e0ad6334a0167385be",
+  "request": {
+    "url": "https://apa.org/topics/neuroscience/brain-myth",
+    "claim": "Humans only use ten percent of their brains.",
+    "maxChars": 4000
+  },
+  "response": {
+    "title": "",
+    "fullText": false,
+    "passages": [
+      {
+        "text": "Neuroimaging studies show that humans use virtually every part of the brain, refuting the ten percent myth.",
+        "score": 1.1094003924504583,
+        "index": 0
+      }
+    ]
+  },
+  "recordedAt": "2026-11-28T13:19:00.679Z"
+}

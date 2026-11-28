@@ -8,9 +8,11 @@ describe("pricing", () => {
     expect(cost).toBeCloseTo(0.3, 6);
   });
 
-  it("returns 0 for :free models", () => {
-    const cost = estimateCostUsd("meta-llama/llama-3.3-70b-instruct:free", 10_000, 5_000);
-    expect(cost).toBe(0);
+  it("returns 0 for :free models and the free router", () => {
+    expect(
+      estimateCostUsd("meta-llama/llama-3.3-70b-instruct:free", 10_000, 5_000),
+    ).toBe(0);
+    expect(estimateCostUsd("openrouter/free", 10_000, 5_000)).toBe(0);
   });
 
   it("uses fallback pricing for unknown models", () => {

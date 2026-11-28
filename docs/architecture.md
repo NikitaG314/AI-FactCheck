@@ -90,8 +90,10 @@ net    = sum(s * w) / W                    // in [-1, 1]
 D      = number of independent domains
 agree  = max(W_supports, W_refutes) / W    // in [0.5, 1]
 
-if D < 2 or W < 1.0:  label = INSUFFICIENT, score = null
-else:                 score = round(50 + 50 * net)
+if D < 2 or (W < 1.0 and not (D >= 3 and agree >= 0.8 and W >= 0.7)):
+  label = INSUFFICIENT, score = null
+else:
+  score = round(50 + 50 * net)
 ```
 
 Label thresholds:
@@ -157,13 +159,13 @@ Roles and models: `src/lib/llm/config.ts` maps roles to ordered lists of model s
 | `strong` | explanation | Best instruction following and calibrated language |
 | `vision` | image ingest | Must support image input; accurate OCR |
 
-Wrapper behavior (`generateObject` in `src/lib/llm/index.ts`):
+Wrapper behavior (`generateStructuredObject` in `src/lib/llm/index.ts`):
 1. Call the first model in the role's list.
 2. On schema validation failure: one retry with the validation error appended to the prompt.
 3. On 5xx, 429 or timeout: move to the next model in the list.
 4. If the list is exhausted: throw `PipelineError` with code `LLM_FAILED`.
 
-OpenRouter routing: request data-collection denial and zero-data-retention endpoints where the API offers it (verify current parameters in OpenRouter documentation).
+OpenRouter routing: request data-collection denial. Require zero-data-retention endpoints for paid models; free endpoints do not offer ZDR, so the free router runs with data-collection denial only.
 
 The eval harness can override the role-to-model map to compare models on the same dataset.
 

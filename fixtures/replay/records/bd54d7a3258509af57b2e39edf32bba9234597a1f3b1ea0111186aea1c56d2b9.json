@@ -1,0 +1,21 @@
+{
+  "kind": "page_fetch",
+  "key": "bd54d7a3258509af57b2e39edf32bba9234597a1f3b1ea0111186aea1c56d2b9",
+  "request": {
+    "url": "https://science.nasa.gov/mission/webb",
+    "claim": "The James Webb Space Telescope launched in December 2021.",
+    "maxChars": 4000
+  },
+  "response": {
+    "title": "",
+    "fullText": false,
+    "passages": [
+      {
+        "text": "The James Webb Space Telescope launched on December 25, 2021, aboard an Ariane 5 rocket from Kourou, French Guiana.",
+        "score": 1.9414506867883021,
+        "index": 0
+      }
+    ]
+  },
+  "recordedAt": "2026-11-28T13:19:00.670Z"
+}

@@ -1,0 +1,26 @@
+{
+  "kind": "search",
+  "key": "05c820d72f90781e120b16960f57733a142bbdc595669018f05a542aead52c0a",
+  "request": {
+    "provider": "serper",
+    "query": "Humans only use ten percent of their brains.",
+    "maxResults": null
+  },
+  "response": [
+    {
+      "url": "https://www.apa.org/topics/neuroscience/brain-myth",
+      "title": "APA: Brain Function Myths",
+      "snippet": "Neuroimaging studies show that humans use virtually every part of the brain, refuting the ten percent myth.",
+      "provider": "serper",
+      "rank": 1
+    },
+    {
+      "url": "https://www.nature.com/articles/brain-imaging-review",
+      "title": "Nature: Functional Brain Mapping",
+      "snippet": "Functional MRI confirms widespread activity across the human brain even during simple tasks, not ten percent.",
+      "provider": "serper",
+      "rank": 2
+    }
+  ],
+  "recordedAt": "2026-11-28T13:19:00.676Z"
+}

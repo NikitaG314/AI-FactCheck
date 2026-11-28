@@ -68,12 +68,37 @@ describe("scoreClaim sufficiency", () => {
     expect(result.label).toBe("INSUFFICIENT");
   });
 
-  it("returns INSUFFICIENT when total weight is below 1.0", () => {
+  it("returns INSUFFICIENT when total weight is below 1.0 without strong consensus", () => {
     const result = scoreClaim([
       tiered("e1", "a.example", "supports", 4),
       tiered("e2", "b.example", "supports", 4),
     ]);
     expect(result.totalWeight).toBeCloseTo(0.3, 8);
+    expect(result.score).toBeNull();
+    expect(result.label).toBe("INSUFFICIENT");
+  });
+
+  it("scores with low confidence when D >= 3, agree >= 0.8, and W >= 0.7", () => {
+    const result = scoreClaim([
+      tiered("e1", "britannica.com", "refutes", 3),
+      tiered("e2", "a.example", "refutes", 4),
+      tiered("e3", "b.example", "refutes", 4),
+      tiered("e4", "c.example", "refutes", 4),
+    ]);
+    expect(result.totalWeight).toBeCloseTo(0.85, 8);
+    expect(result.score).toBe(0);
+    expect(result.label).toBe("REFUTED");
+    expect(result.confidence).toBe("low");
+  });
+
+  it("remains INSUFFICIENT when W < 1.0 and consensus is mixed", () => {
+    const result = scoreClaim([
+      tiered("e1", "a.example", "supports", 3),
+      tiered("e2", "b.example", "refutes", 3),
+      tiered("e3", "c.example", "supports", 4),
+    ]);
+    expect(result.totalWeight).toBeCloseTo(0.95, 8);
+    expect(result.agreement).toBeLessThan(0.8);
     expect(result.score).toBeNull();
     expect(result.label).toBe("INSUFFICIENT");
   });

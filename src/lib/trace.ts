@@ -48,45 +48,6 @@ export function addStepTrace(trace: CheckTrace, step: StepTrace): void {
 }
 
 /**
- * Wraps an async operation and records trace data for it.
- * Returns both the result and the recorded step trace.
- */
-export async function traceStep<T>(
-  stepName: string,
-  fn: () => Promise<T>,
-  meta?: Record<string, unknown>,
-): Promise<{ result: T; step: StepTrace }> {
-  const startedAt = new Date().toISOString();
-  const start = performance.now();
-  let error: string | undefined;
-  let result: T;
-
-  try {
-    result = await fn();
-  } catch (err) {
-    error = err instanceof Error ? err.message : String(err);
-    throw err;
-  } finally {
-    // This block is intentionally left for the error case recording.
-    // The step will be constructed below after success.
-  }
-
-  const durationMs = Math.round(performance.now() - start);
-  const endedAt = new Date().toISOString();
-
-  const step: StepTrace = {
-    step: stepName,
-    startedAt,
-    endedAt,
-    durationMs,
-    error,
-    meta,
-  };
-
-  return { result, step };
-}
-
-/**
  * Records a failed step trace. For use in catch blocks where we want
  * to record the failure before rethrowing.
  */

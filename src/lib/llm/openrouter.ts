@@ -1,5 +1,5 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { generateObject } from "ai";
+import { generateText, Output } from "ai";
 import { PipelineError } from "@/lib/errors";
 import { estimateCostUsd } from "./pricing";
 import type {
@@ -8,23 +8,15 @@ import type {
   LLMProvider,
 } from "./types";
 
-interface OpenRouterMetadata {
-  openrouter?: {
-    usage?: {
-      cost?: number;
-      promptTokens?: number;
-      completionTokens?: number;
-    };
-  };
-}
-
 export class OpenRouterProvider implements LLMProvider {
   readonly name = "openrouter";
   readonly supportsVision = true;
   private readonly apiKey: string | undefined;
+  private readonly client: ReturnType<typeof createOpenRouter>;
 
   constructor(apiKey?: string) {
     this.apiKey = apiKey ?? process.env["OPENROUTER_API_KEY"];
+    this.client = createOpenRouter({ apiKey: this.apiKey });
   }
 
   async generateObject<T>(
@@ -39,58 +31,46 @@ export class OpenRouterProvider implements LLMProvider {
       });
     }
 
-    const openrouter = createOpenRouter({ apiKey: this.apiKey });
-    const model = openrouter(args.model, {
-      usage: { include: true },
-      provider: {
-        data_collection: "deny",
-        zdr: true,
-      },
-    });
+    const images = args.prompt.images ?? [];
 
-    const hasImages = args.prompt.images && args.prompt.images.length > 0;
-
-    const result = await generateObject({
-      model,
-      schema: args.schema,
-      schemaName: args.schemaName,
+    const result = await generateText({
+      model: this.client(args.model, { usage: { include: true } }),
+      output: Output.object({ schema: args.schema, name: args.schemaName }),
       system: args.prompt.system,
       abortSignal: args.signal,
-      ...(hasImages
-        ? {
-            messages: [
-              {
-                role: "user" as const,
-                content: [
-                  { type: "text" as const, text: args.prompt.prompt },
-                  ...(args.prompt.images ?? []).map((img) => ({
+      // index.ts owns retries and model failover; skip the SDK's hidden retries.
+      maxRetries: 0,
+      messages: [
+        {
+          role: "user",
+          content:
+            images.length > 0
+              ? [
+                  { type: "text", text: args.prompt.prompt },
+                  ...images.map((img) => ({
                     type: "image" as const,
                     image: img.data,
                     mediaType: img.mimeType,
                   })),
-                ],
-              },
-            ],
-          }
-        : {
-            prompt: args.prompt.prompt,
-          }),
+                ]
+              : args.prompt.prompt,
+        },
+      ],
     });
 
     const tokensIn = result.usage.inputTokens ?? 0;
     const tokensOut = result.usage.outputTokens ?? 0;
-
-    const meta = result.providerMetadata as OpenRouterMetadata | undefined;
-    const reportedCost = meta?.openrouter?.usage?.cost;
-    const costUsd =
-      typeof reportedCost === "number"
-        ? reportedCost
-        : estimateCostUsd(args.model, tokensIn, tokensOut);
+    const reportedCost = (
+      result.providerMetadata?.openrouter?.usage as { cost?: number } | undefined
+    )?.cost;
 
     return {
-      data: result.object,
+      data: result.output,
       usage: { tokensIn, tokensOut },
-      costUsd,
+      costUsd:
+        typeof reportedCost === "number"
+          ? reportedCost
+          : estimateCostUsd(args.model, tokensIn, tokensOut),
       model: args.model,
     };
   }

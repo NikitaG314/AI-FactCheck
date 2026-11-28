@@ -11,6 +11,8 @@ export interface ModelPricing {
 
 const MODEL_PRICE_TABLE: Record<string, ModelPricing> = {
   "google/gemini-2.0-flash-001": { inputPerMillion: 0.1, outputPerMillion: 0.4 },
+  "google/gemini-2.5-flash-lite": { inputPerMillion: 0.1, outputPerMillion: 0.4 },
+  "mistralai/mistral-nemo": { inputPerMillion: 0.029, outputPerMillion: 0.03 },
   "google/gemini-2.5-flash-preview": { inputPerMillion: 0.15, outputPerMillion: 0.6 },
   "google/gemini-2.5-pro-preview": { inputPerMillion: 1.25, outputPerMillion: 10.0 },
   "openai/gpt-4o-mini": { inputPerMillion: 0.15, outputPerMillion: 0.6 },
@@ -26,16 +28,20 @@ const DEFAULT_FALLBACK_PRICING: ModelPricing = {
   outputPerMillion: 1.5,
 };
 
+function isFreeModel(model: string): boolean {
+  return model === "openrouter/free" || model.endsWith(":free");
+}
+
 /**
  * Estimate cost in USD from token counts and model slug.
- * Strips `:free` suffix if present (free-tier OpenRouter models cost $0).
+ * Free-tier OpenRouter models and the `openrouter/free` router cost $0.
  */
 export function estimateCostUsd(
   model: string,
   tokensIn: number,
   tokensOut: number,
 ): number {
-  if (model.endsWith(":free")) {
+  if (isFreeModel(model)) {
     return 0;
   }
 

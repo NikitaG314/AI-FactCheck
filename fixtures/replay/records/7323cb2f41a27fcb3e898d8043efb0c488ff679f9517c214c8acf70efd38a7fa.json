@@ -1,0 +1,19 @@
+{
+  "kind": "search",
+  "key": "7323cb2f41a27fcb3e898d8043efb0c488ff679f9517c214c8acf70efd38a7fa",
+  "request": {
+    "provider": "exa",
+    "query": "An unpublished internal memo proves a secret underground city exists beneath Antarctica.",
+    "maxResults": null
+  },
+  "response": [
+    {
+      "url": "https://www.nsf.gov/geo/opp/antarct/ice-sheet-survey.jsp",
+      "title": "NSF: Antarctic Subglacial Surveys",
+      "snippet": "Radar surveys beneath the Antarctic ice sheet map bedrock topography and subglacial lakes.",
+      "provider": "exa",
+      "rank": 1
+    }
+  ],
+  "recordedAt": "2026-11-28T13:19:00.684Z"
+}

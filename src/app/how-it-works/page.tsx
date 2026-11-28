@@ -148,7 +148,7 @@ net   = sum(sign * w) / W
 D     = number of independent domains
 agree = max(W_supports, W_refutes) / W
 
-if D < 2 or W < 1.0:
+if D < 2 or (W < 1.0 and not (D >= 3 and agree >= 0.8 and W >= 0.7)):
     score = null, label = INSUFFICIENT
 else:
     score = round(50 + 50 * net)`}</code>

@@ -15,7 +15,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "check:emoji": "uv run scripts/check_no_emoji.py",
-    "eval": "tsx evals/run.ts"
+    "eval": "tsx evals/run.ts",
+    "eval:gate": "tsx evals/gate.ts"
   },
   "dependencies": {
     "@mozilla/readability": "0.6.0",

@@ -1,0 +1,21 @@
+{
+  "kind": "page_fetch",
+  "key": "31e6a38b9d330fb2ce55a5bb1ab40c6e63c30afd23519c40694d47572d9cf454",
+  "request": {
+    "url": "https://reuters.com/technology/space/james-webb-launch-2021",
+    "claim": "The James Webb Space Telescope launched in December 2021.",
+    "maxChars": 4000
+  },
+  "response": {
+    "title": "",
+    "fullText": false,
+    "passages": [
+      {
+        "text": "An Ariane 5 rocket lifted off from French Guiana on Christmas Day 2021 carrying the observatory.",
+        "score": 0.30151134457776363,
+        "index": 0
+      }
+    ]
+  },
+  "recordedAt": "2026-11-28T13:19:00.670Z"
+}

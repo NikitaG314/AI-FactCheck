@@ -14,17 +14,19 @@
  */
 
 import { getRegistrableDomain } from "@/lib/search/merge";
-import type { SourceTier } from "@/lib/sources/tiers";
+import { TIER_WEIGHTS, type SourceTier } from "@/lib/sources/tiers";
 import type { Confidence, Directness, Label, Stance } from "./types";
 import {
   CONFIDENCE_THRESHOLDS,
+  CONSENSUS_MIN_AGREEMENT,
+  CONSENSUS_MIN_DOMAINS,
+  CONSENSUS_MIN_TOTAL_WEIGHT,
   DIRECTNESS_WEIGHTS,
   LABEL_THRESHOLDS,
   MIN_INDEPENDENT_DOMAINS,
   MIN_TOTAL_WEIGHT,
   SCORE_CENTER,
   SCORE_SCALE,
-  TIER_WEIGHTS,
 } from "./scoring-config";
 import { normalizeForCitation } from "./verify-citations";
 
@@ -215,9 +217,14 @@ export function scoreClaim(evidence: ScorableEvidence[]): ScoreResult {
     totalWeight > 0 ? Math.max(supportsWeight, refutesWeight) / totalWeight : 0;
   const independentDomains = retained.length;
 
+  const hasConsensus =
+    independentDomains >= CONSENSUS_MIN_DOMAINS &&
+    agreement >= CONSENSUS_MIN_AGREEMENT &&
+    totalWeight >= CONSENSUS_MIN_TOTAL_WEIGHT;
+
   const insufficient =
     independentDomains < MIN_INDEPENDENT_DOMAINS ||
-    totalWeight < MIN_TOTAL_WEIGHT;
+    (totalWeight < MIN_TOTAL_WEIGHT && !hasConsensus);
 
   const score = insufficient
     ? null

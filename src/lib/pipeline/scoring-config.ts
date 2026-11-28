@@ -3,10 +3,7 @@
  * eval harness, never by hand-picking on single examples.
  */
 
-import { TIER_WEIGHTS, type SourceTier } from "@/lib/sources/tiers";
 import type { Confidence, Directness, Label } from "./types";
-
-export { TIER_WEIGHTS } from "@/lib/sources/tiers";
 
 export const DIRECTNESS_WEIGHTS: Record<Directness, number> = {
   direct: 1.0,
@@ -17,6 +14,9 @@ export const SCORE_CENTER = 50;
 export const SCORE_SCALE = 50;
 export const MIN_INDEPENDENT_DOMAINS = 2;
 export const MIN_TOTAL_WEIGHT = 1.0;
+export const CONSENSUS_MIN_DOMAINS = 3;
+export const CONSENSUS_MIN_AGREEMENT = 0.8;
+export const CONSENSUS_MIN_TOTAL_WEIGHT = 0.7;
 
 export interface LabelThreshold {
   min: number;
@@ -52,7 +52,3 @@ export const CONFIDENCE_RANK: Record<Confidence, number> = {
   medium: 1,
   high: 2,
 };
-
-export function tierWeight(tier: SourceTier): number {
-  return TIER_WEIGHTS[tier];
-}
