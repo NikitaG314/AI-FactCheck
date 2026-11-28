@@ -1,15 +1,20 @@
-# factcheck-ai
+# Verity (`factcheck-ai`)
 
-Local-only AI claim verification web application with transparent, citation-backed scoring. Built with Next.js (App Router, TypeScript strict), Vercel AI SDK + OpenRouter, Postgres + Drizzle ORM, and multi-provider web search (Tavily, Serper, Exa).
+Local-only AI claim verification web application with transparent, citation-backed scoring. Built as an AI engineering portfolio project demonstrating deterministic scoring, verbatim citation verification, SSRF/prompt-injection defense, cost/concurrency guards, evaluation tooling, and a keyless replay demo.
+
+---
 
 ## Key Engineering Guarantees
 
-- **Deterministic code-computed scoring**: The LLM classifies individual evidence passages (`supports`, `refutes`, `neutral`); `src/lib/pipeline/score.ts` computes the 0-100 score, label, and confidence.
-- **Evidence-only verdicts**: Claims with fewer than 2 independent domains or insufficient weighted evidence return `INSUFFICIENT` with no score inflation.
-- **Verbatim citation verification**: `src/lib/pipeline/verify-citations.ts` drops any evidence item whose quote is not a verbatim substring of the fetched page passages.
-- **SSRF & prompt-injection defense**: `safeFetch` blocks private/loopback/link-local IPs, non-http(s) schemes, and unsafe redirects; untrusted page text is delimited and validated with Zod.
-- **Cost & concurrency guards**: Postgres-backed daily budget ledger (`DAILY_BUDGET_USD`), per-check hard cap (`PER_CHECK_BUDGET_USD`), and in-process concurrency cap (max 3 concurrent checks).
-- **Keyless replay mode**: `REPLAY_MODE=replay` runs the full pipeline against committed fixtures in `fixtures/replay/` with zero network calls or API keys.
+- **Deterministic code-computed scoring**: The LLM never chooses the final score. It extracts atomic claims and classifies individual evidence passages (`supports`, `refutes`, `neutral`); [`src/lib/pipeline/score.ts`](src/lib/pipeline/score.ts) computes the 0-100 score, verdict label, and confidence level in pure TypeScript.
+- **Evidence-only verdicts**: Claims without sufficient independent domain coverage or evidence weight return `INSUFFICIENT` with no score inflation.
+- **100% verbatim citation enforcement**: [`src/lib/pipeline/verify-citations.ts`](src/lib/pipeline/verify-citations.ts) drops any evidence item whose quote is not a verbatim substring of the fetched page passages (after whitespace and quote normalization).
+- **SSRF & prompt-injection defense**: [`safeFetch`](src/lib/security/ssrf.ts) blocks private/loopback/link-local/reserved IPv4 and IPv6 addresses, non-http(s) schemes, embedded credentials, DNS rebinding (via pinned IP lookup), and unsafe redirects. Untrusted page text is wrapped in delimiters, never given tool access, and parsed strictly with Zod.
+- **Cost & concurrency guards**: Postgres-backed daily spend ledger (`DAILY_BUDGET_USD`), per-check hard cap (`PER_CHECK_BUDGET_USD`), and an in-process concurrency gate (max 3 concurrent checks).
+- **Keyless replay demo**: `REPLAY_MODE=replay` runs the full pipeline deterministically against committed fixtures in [`fixtures/replay/`](fixtures/replay/) with zero network calls and no API keys.
+- **Bilingual support (EN / RU)**: Supports English and Russian claims, article URLs, and a full EN/RU interface toggle (`fc_lang`).
+
+---
 
 ## Architecture
 
@@ -27,39 +32,116 @@ flowchart LR
   Explain --> Aggregate["10. Aggregate + Persist (Postgres)"]
 ```
 
-## Quickstart (One Command)
+### Pipeline Stages
 
-### 1. Keyless Replay Demo (No API Keys Required)
+1. **Ingest & Language Gate** (`src/lib/pipeline/ingest/`): Validates text (10-2,000 chars) or fetches article URLs via `safeFetch` + Mozilla Readability (capped at 20,000 chars). Accepts English and Russian; rejects unsupported languages with `LANGUAGE_UNSUPPORTED`.
+2. **Claim Extraction** (`extract-claims.ts`): Extracts up to 5 atomic, self-contained claims with centrality (1-3). Non-factual statements (opinions, predictions, satire) are marked `checkable: false`.
+3. **Query Generation** (`queries.ts`): Generates 2-4 neutral, adversarial, and primary-source search queries per claim.
+4. **Multi-Provider Search** (`src/lib/search/`): Queries Tavily, Serper, and Exa in parallel (8 s timeout each), merges with Reciprocal Rank Fusion (RRF), deduplicates by canonical URL, and selects up to 6 diverse-domain sources.
+5. **Fetch & Passage Selection** (`src/lib/fetch/`): Fetches pages via `safeFetch`, extracts main text, and selects up to 3 top lexically overlapping passages (max ~4,000 chars) per source (falling back to search snippets if a page cannot be fetched).
+6. **Evidence Classification** (`classify-evidence.ts`): Classifies each source against the claim (`stance`, `directness`, verbatim `quote`, `rationale`) with Zod validation.
+7. **Citation Verification** (`verify-citations.ts`): Drops any non-verbatim quote and records the rejected count in the step trace.
+8. **Scoring** (`score.ts`, `scoring-config.ts`): Computes the deterministic score and confidence.
+9. **Explanation** (`verdict.ts`): Generates a calibrated summary (max 120 words) where every sentence cites retained evidence IDs (`[e1]`, `[e2]`, ...), with a source-grounded fallback if a retry omits a citation.
+10. **Aggregate & Persist** (`aggregate.ts`, `src/db/repository.ts`): Computes centrality-weighted overall score and persists check, claims, evidence, and step trace to Postgres with an unguessable permalink slug.
+
+---
+
+## Scoring & Source Tiers
+
+| Tier | Weight | Definition |
+|---|---|---|
+| **T1** | `1.0` | Primary & official bodies (`.gov`, `.europa.eu`, `.int`, `.edu`, `who.int`, `nature.com`, peer-reviewed journals) |
+| **T2** | `0.7` | Established outlets with editorial standards and IFCN-signatory fact-checkers (`reuters.com`, `apnews.com`, `bbc.com`, `snopes.com`, etc.) |
+| **T3** | `0.4` | Reference works, encyclopedias, think tanks, and trade press (`wikipedia.org`, `britannica.com`, `pewresearch.org`, `businessinsider.com`, etc.) |
+| **T4** | `0.15` | Blogs, forums, social media, unknown domains (default) |
+
+- **Item weight**: `w = tier_weight * directness_weight` (`direct = 1.0`, `indirect = 0.5`). Neutral items are excluded.
+- **Independence**: Highest-weight item per registrable domain; near-duplicate syndicated quotes collapse to one item.
+- **Sufficiency gate**: Requires `D >= 2` independent domains and `W >= 1.0` (or `W >= 0.70` when `D >= 3` and agreement `>= 0.80`). Otherwise returns `INSUFFICIENT`.
+- **Labels**: `85-100` `SUPPORTED`, `65-84` `MOSTLY_SUPPORTED`, `36-64` `MIXED`, `16-35` `MOSTLY_REFUTED`, `0-15` `REFUTED`.
+
+---
+
+## Quickstart
+
+### Option 1: Keyless Replay Demo (No API Keys Required)
 
 ```bash
 REPLAY_MODE=replay docker compose up
 ```
 
-Open `http://localhost:3000`. Select any curated claim from the dropdown to run the full pipeline deterministically against `fixtures/replay/`.
+Open `http://localhost:3000`. Select any curated claim from the dropdown to run the full SSE pipeline, view results, open `/c/[slug]`, and test JSON/HTML exports with zero external network calls.
 
-### 2. Full Live Stack
+### Option 2: Full Live Stack (Docker Compose)
 
-Copy `.env.example` to `.env` and fill in your API keys:
+1. Copy `.env.example` to `.env` and add your API keys:
 
 ```bash
 cp .env.example .env
+```
+
+2. Start Postgres and the built Next.js app (migrations run automatically on startup):
+
+```bash
 docker compose up
 ```
 
-Required keys in `.env` for live mode:
-- `OPENROUTER_API_KEY` (LLM gateway)
-- `TAVILY_API_KEY`, `SERPER_API_KEY`, `EXA_API_KEY` (at least one search provider; all three recommended for RRF merge)
+### Environment Variables
 
-See [RUNBOOK.md](RUNBOOK.md) for dev mode, database-only mode, and troubleshooting.
+| Variable | Required | Description |
+|---|---|---|
+| `DATABASE_URL` | Yes | Postgres connection string (`postgres://postgres:postgres@db:5432/factcheck` in Compose) |
+| `OPENROUTER_API_KEY` | Live mode | OpenRouter API key for LLM calls (`fast`, `strong`, `vision` roles) |
+| `TAVILY_API_KEY` | Live mode* | Tavily search API key |
+| `SERPER_API_KEY` | Live mode* | Serper search API key |
+| `EXA_API_KEY` | Live mode* | Exa search API key |
+| `MODEL_FAST` / `MODEL_STRONG` | Optional | Comma-separated OpenRouter fallback model slugs |
+| `REPLAY_MODE` | Optional | `off` (default), `record`, or `replay` |
+| `DAILY_BUDGET_USD` | Optional | Daily spend cap in USD (default `2`) |
+| `PER_CHECK_BUDGET_USD` | Optional | Hard cap per check in USD (default `0.25`) |
 
-## Evaluation Harness
+*At least one search provider key is required in live mode; all three are recommended for RRF merging.*
 
-- Dataset format & metrics: [docs/eval.md](docs/eval.md)
-- Run evals: `pnpm eval -- --subset dev --config configs/baseline.json`
-- Run regression gate: `pnpm eval:gate`
-- Exported standalone HTML samples: [docs/samples/](docs/samples/)
+See [RUNBOOK.md](RUNBOOK.md) for dev mode (`docker compose --profile dev up`), host-dev against Compose Postgres, and troubleshooting.
 
-## Verification Commands
+---
+
+## API & Routes
+
+| Endpoint / Route | Purpose |
+|---|---|
+| `GET /` | Main verification UI (Text / Article URL tabs, live SSE timeline, EN/RU toggle) |
+| `GET /c/[slug]` | Server-rendered permalink page from Postgres (export JSON/HTML, delete check) |
+| `GET /how-it-works` | Methodology page detailing the pipeline, tier table, scoring formula, and limitations |
+| `POST /api/check` | Validates input, acquires concurrency/budget guards, and streams SSE progress events |
+| `GET /api/c/[slug]/export?format=json\|html` | Downloads stored result as JSON or standalone offline HTML (with strict CSP headers) |
+| `DELETE /api/c/[slug]` | Deletes a stored check from Postgres |
+| `GET /api/health` | Database connectivity healthcheck (`{ status: "ok", db: "ok" }`) |
+
+---
+
+## Evaluation & Samples
+
+- **Evaluation specification**: [docs/eval.md](docs/eval.md)
+- **Run evaluation**: `pnpm eval -- --subset dev --config configs/baseline.json`
+- **Run regression gate**: `pnpm eval:gate`
+- **Standalone HTML samples**: [docs/samples/](docs/samples/) (`c001-supported.html`, `c002-refuted.html`, `c005-insufficient.html`)
+
+---
+
+## Tech Stack
+
+- **Framework**: Next.js 16 (App Router, standalone output), React 19, TypeScript (strict)
+- **Styling**: Tailwind CSS v4, `lucide-react`, `Newsreader` + `Plus Jakarta Sans` + `JetBrains Mono`
+- **LLM Gateway**: Vercel AI SDK (`ai`) + `@openrouter/ai-sdk-provider` with Zod runtime validation
+- **Database**: PostgreSQL 17 + Drizzle ORM (`postgres` driver)
+- **Search & Extraction**: Tavily, Serper, Exa, `@mozilla/readability`, `linkedom`, `tldts`
+- **Testing & Tooling**: Vitest, Playwright, `pnpm`, `uv` + `ruff` + `pytest`, Docker Compose v2
+
+---
+
+## Verification
 
 ```bash
 pnpm lint
@@ -69,11 +151,14 @@ pnpm test:e2e
 pnpm check:emoji
 uv run ruff check .
 uv run pytest
+pnpm audit --prod
 ```
+
+---
 
 ## Known Limitations
 
 - English and Russian inputs are supported; other languages are rejected with `LANGUAGE_UNSUPPORTED`.
 - Image ingest is not enabled in this build.
 - Live E1-E6 model/provider comparison sweeps require live API keys and are not committed as live runs in this repository.
-- Automated analysis is not a substitute for professional fact-checking.
+- Automated analysis is not a substitute for professional fact-checking. Results are limited to the retrieved sources shown with each check.
