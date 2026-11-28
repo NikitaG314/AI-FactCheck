@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { UI_TEXT, type UiLang } from "@/lib/i18n";
+import { safeHttpUrl } from "@/lib/search/http";
 import type {
   ClaimResult,
   EvidenceItem,
@@ -90,7 +91,7 @@ function EvidenceRow({ item, lang }: { item: EvidenceItem; lang: UiLang }) {
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
         <a
           className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline"
-          href={item.sourceUrl}
+          href={safeHttpUrl(item.sourceUrl) ?? "#"}
           target="_blank"
           rel="noreferrer"
         >

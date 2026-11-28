@@ -32,9 +32,14 @@ export class OpenRouterProvider implements LLMProvider {
     }
 
     const images = args.prompt.images ?? [];
+    const isFree =
+      args.model === "openrouter/free" || args.model.endsWith(":free");
 
     const result = await generateText({
-      model: this.client(args.model, { usage: { include: true } }),
+      model: this.client(args.model, {
+        usage: { include: true },
+        ...(isFree ? {} : { provider: { data_collection: "deny", zdr: true } }),
+      }),
       output: Output.object({ schema: args.schema, name: args.schemaName }),
       system: args.prompt.system,
       abortSignal: args.signal,

@@ -89,15 +89,6 @@ export async function POST(request: NextRequest): Promise<Response> {
     }
   }
 
-  let input: NormalizedInput;
-  try {
-    input = await ingestInput(parsed.data, { signal: request.signal });
-  } catch (err) {
-    const payload = toErrorPayload(err);
-    const status = payload.code === "FETCH_BLOCKED" ? 422 : 400;
-    return errorResponse(payload.code, payload.message, payload.retryable, status);
-  }
-
   const gate = getCheckGate();
   const release = gate.tryAcquire();
   if (!release) {
@@ -107,6 +98,16 @@ export async function POST(request: NextRequest): Promise<Response> {
       true,
       429,
     );
+  }
+
+  let input: NormalizedInput;
+  try {
+    input = await ingestInput(parsed.data, { signal: request.signal });
+  } catch (err) {
+    release();
+    const payload = toErrorPayload(err);
+    const status = payload.code === "FETCH_BLOCKED" ? 422 : 400;
+    return errorResponse(payload.code, payload.message, payload.retryable, status);
   }
 
   const budgetStore = createPostgresBudgetStore(db);

@@ -35,6 +35,7 @@ export async function GET(
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Content-Disposition": `attachment; filename="factcheck-${slug}.json"`,
+        "X-Content-Type-Options": "nosniff",
       },
     });
   }
@@ -44,6 +45,9 @@ export async function GET(
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Content-Disposition": `attachment; filename="factcheck-${slug}.html"`,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy":
+          "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       },
     });
   }
