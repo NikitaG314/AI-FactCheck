@@ -248,6 +248,7 @@ async function main(): Promise<void> {
         searchProviders,
         fetchPage,
         store,
+        now: () => new Date(spec.recordedAt),
         checkId: `fixture-${spec.id}`,
       },
     );

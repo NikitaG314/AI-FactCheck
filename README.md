@@ -92,16 +92,21 @@ docker compose up
 | Variable | Required | Description |
 |---|---|---|
 | `DATABASE_URL` | Yes | Postgres connection string (`postgres://postgres:postgres@db:5432/factcheck` in Compose) |
-| `OPENROUTER_API_KEY` | Live mode | OpenRouter API key for LLM calls (`fast`, `strong`, `vision` roles) |
-| `TAVILY_API_KEY` | Live mode* | Tavily search API key |
-| `SERPER_API_KEY` | Live mode* | Serper search API key |
-| `EXA_API_KEY` | Live mode* | Exa search API key |
+| `LLM_PROVIDER` | Optional | Default LLM provider: `openrouter` (default), `anthropic`, `openai`, or `groq` |
+| `OPENROUTER_API_KEY` | Live mode* | OpenRouter API key for LLM calls (`fast`, `strong`, `vision` roles) |
+| `ANTHROPIC_API_KEY` | Optional | Anthropic API key (used when selecting `anthropic`) |
+| `OPENAI_API_KEY` | Optional | OpenAI API key (used when selecting `openai`) |
+| `GROQ_API_KEY` | Optional | Groq API key (used when selecting `groq`) |
+| `TAVILY_API_KEY` | Live mode** | Tavily search API key |
+| `SERPER_API_KEY` | Live mode** | Serper search API key |
+| `EXA_API_KEY` | Live mode** | Exa search API key |
 | `MODEL_FAST` / `MODEL_STRONG` | Optional | Comma-separated OpenRouter fallback model slugs |
 | `REPLAY_MODE` | Optional | `off` (default), `record`, or `replay` |
 | `DAILY_BUDGET_USD` | Optional | Daily spend cap in USD (default `2`) |
 | `PER_CHECK_BUDGET_USD` | Optional | Hard cap per check in USD (default `0.25`) |
 
-*At least one search provider key is required in live mode; all three are recommended for RRF merging.*
+*In live mode, set the API key for your chosen LLM provider (`OPENROUTER_API_KEY` by default, or select `OpenRouter`, `Anthropic`, `OpenAI`, or `Groq` and a model per check in the UI).*
+**At least one search provider key is required in live mode; all three are recommended for RRF merging.**
 
 See [RUNBOOK.md](RUNBOOK.md) for dev mode (`docker compose --profile dev up`), host-dev against Compose Postgres, and troubleshooting.
 
@@ -134,7 +139,7 @@ See [RUNBOOK.md](RUNBOOK.md) for dev mode (`docker compose --profile dev up`), h
 
 - **Framework**: Next.js 16 (App Router, standalone output), React 19, TypeScript (strict)
 - **Styling**: Tailwind CSS v4, `lucide-react`, `Newsreader` + `Plus Jakarta Sans` + `JetBrains Mono`
-- **LLM Gateway**: Vercel AI SDK (`ai`) + `@openrouter/ai-sdk-provider` with Zod runtime validation
+- **LLM Providers**: Vercel AI SDK (`ai`) with `@openrouter/ai-sdk-provider`, `@ai-sdk/anthropic`, `@ai-sdk/openai`, and `@ai-sdk/groq`, plus per-check UI provider/model selection and Zod runtime validation
 - **Database**: PostgreSQL 17 + Drizzle ORM (`postgres` driver)
 - **Search & Extraction**: Tavily, Serper, Exa, `@mozilla/readability`, `linkedom`, `tldts`
 - **Testing & Tooling**: Vitest, Playwright, `pnpm`, `uv` + `ruff` + `pytest`, Docker Compose v2

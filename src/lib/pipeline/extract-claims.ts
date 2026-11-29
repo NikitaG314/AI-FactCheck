@@ -95,7 +95,7 @@ export async function extractClaims(
     text: claim.text.replace(/\s+/g, " ").trim(),
     centrality: claim.centrality,
     checkable: claim.checkable,
-    ...(claim.notCheckableReason !== null &&
+    ...(typeof claim.notCheckableReason === "string" &&
     claim.notCheckableReason.length > 0
       ? { notCheckableReason: claim.notCheckableReason }
       : {}),

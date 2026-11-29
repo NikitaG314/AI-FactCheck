@@ -47,6 +47,7 @@ describe("curated replay fixtures", () => {
           searchProviders,
           fetchPage: throwingFetch,
           store,
+          now: () => new Date(item.recordedAt),
           checkId: `replay-1-${item.id}`,
         },
       );
@@ -58,6 +59,7 @@ describe("curated replay fixtures", () => {
           searchProviders,
           fetchPage: throwingFetch,
           store,
+          now: () => new Date(item.recordedAt),
           checkId: `replay-2-${item.id}`,
         },
       );

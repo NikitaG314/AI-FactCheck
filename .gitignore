@@ -2,14 +2,20 @@
 node_modules/
 .pnpm-store/
 
-# Next.js
+# Next.js / TypeScript
 .next/
 out/
+tsconfig.tsbuildinfo
+
+# Test & coverage artifacts
+coverage/
+playwright-report/
+test-results/
 
 # Environment
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # IDE
 .idea/
