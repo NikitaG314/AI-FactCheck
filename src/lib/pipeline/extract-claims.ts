@@ -18,12 +18,12 @@ const ExtractedClaimSchema = z
     text: z.string().trim().min(1).max(500),
     centrality: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     checkable: z.boolean(),
-    notCheckableReason: z.string().trim().max(240).optional(),
+    notCheckableReason: z.string().trim().max(240).nullable(),
   })
   .superRefine((value, ctx) => {
     if (
       !value.checkable &&
-      (value.notCheckableReason === undefined ||
+      (value.notCheckableReason === null ||
         value.notCheckableReason.length === 0)
     ) {
       ctx.addIssue({
@@ -95,7 +95,8 @@ export async function extractClaims(
     text: claim.text.replace(/\s+/g, " ").trim(),
     centrality: claim.centrality,
     checkable: claim.checkable,
-    ...(claim.notCheckableReason !== undefined
+    ...(claim.notCheckableReason !== null &&
+    claim.notCheckableReason.length > 0
       ? { notCheckableReason: claim.notCheckableReason }
       : {}),
   }));

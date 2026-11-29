@@ -19,6 +19,7 @@ describe("extractClaims", () => {
             text: "The economy grew by 2.1 percent in the last quarter.",
             centrality: 3,
             checkable: true,
+            notCheckableReason: null,
           },
           {
             text: "The policy works.",
@@ -61,6 +62,7 @@ describe("extractClaims", () => {
           text: `Claim ${index + 1}`,
           centrality: 1,
           checkable: true,
+          notCheckableReason: null,
         })),
       }),
     });
@@ -75,7 +77,12 @@ describe("extractClaims", () => {
     const llm = createMockLLM({
       respond: () => ({
         claims: [
-          { text: "Opinion claim", centrality: 2, checkable: false },
+          {
+            text: "Opinion claim",
+            centrality: 2,
+            checkable: false,
+            notCheckableReason: null,
+          },
         ],
       }),
     });

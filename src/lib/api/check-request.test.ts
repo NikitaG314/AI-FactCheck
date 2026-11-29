@@ -42,4 +42,43 @@ describe("parseCheckRequest", () => {
     });
     expect(parseCheckRequest({ url: "not-a-url" })).toMatchObject({ ok: false });
   });
+
+  it("accepts optional llmProvider and llmModel overrides", () => {
+    const result = parseCheckRequest({
+      text: "The economy grew last quarter.",
+      llmProvider: "openrouter",
+      llmModel: "  google/gemini-2.5-flash-lite  ",
+    });
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        text: "The economy grew last quarter.",
+        llmProvider: "openrouter",
+        llmModel: "google/gemini-2.5-flash-lite",
+      },
+    });
+  });
+
+  it("rejects invalid llmProvider or invalid llmModel", () => {
+    expect(
+      parseCheckRequest({
+        text: "The economy grew last quarter.",
+        llmProvider: "unknown",
+      }),
+    ).toMatchObject({ ok: false });
+
+    expect(
+      parseCheckRequest({
+        text: "The economy grew last quarter.",
+        llmModel: "   ",
+      }),
+    ).toMatchObject({ ok: false });
+
+    expect(
+      parseCheckRequest({
+        text: "The economy grew last quarter.",
+        llmModel: "bad model with spaces",
+      }),
+    ).toMatchObject({ ok: false });
+  });
 });

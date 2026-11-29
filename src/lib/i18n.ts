@@ -37,6 +37,11 @@ export const UI_TEXT = {
     urlLabel: "Article URL",
     urlHelp:
       "Public http or https article link. Main text is extracted up to 20,000 characters.",
+    llmProviderLabel: "LLM provider",
+    llmModelLabel: "Model",
+    llmModelDefault: "Server default (fallback chain)",
+    llmModelCustomOption: "Custom model slug...",
+    llmModelCustomPlaceholder: "e.g. google/gemini-2.5-flash-lite",
     submitCheck: "Check claim",
     submitChecking: "Checking",
     checkAnother: "Check another claim",
@@ -140,6 +145,11 @@ export const UI_TEXT = {
     urlLabel: "Ссылка на статью",
     urlHelp:
       "Публичная ссылка http или https. Основной текст извлекается до 20 000 символов.",
+    llmProviderLabel: "Провайдер LLM",
+    llmModelLabel: "Модель",
+    llmModelDefault: "По умолчанию (цепочка моделей)",
+    llmModelCustomOption: "Свой slug модели...",
+    llmModelCustomPlaceholder: "например, google/gemini-2.5-flash-lite",
     submitCheck: "Проверить",
     submitChecking: "Проверка",
     checkAnother: "Проверить другое",

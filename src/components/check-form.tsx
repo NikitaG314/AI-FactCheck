@@ -14,6 +14,10 @@ import {
   Search,
 } from "lucide-react";
 import { ResultView } from "@/components/result-view";
+import {
+  LLM_PROVIDERS,
+  type LlmProviderName,
+} from "@/lib/api/check-request";
 import { parseSseFrame } from "@/lib/api/parse-sse";
 import {
   errorPayloadSchema,
@@ -50,7 +54,51 @@ interface CheckFormProps {
   curated: CuratedClaim[];
   replayRecordedAt?: string | null;
   lang?: UiLang;
+  defaultLlmProvider?: LlmProviderName;
+  modelOptions?: string[];
 }
+
+const DEFAULT_MODEL_OPTION = "__default__";
+const CUSTOM_MODEL_OPTION = "__custom__";
+
+const PROVIDER_LABELS: Record<LlmProviderName, string> = {
+  openrouter: "OpenRouter",
+  anthropic: "Anthropic",
+  openai: "OpenAI",
+  groq: "Groq",
+};
+
+const DIRECT_PROVIDER_MODELS: Record<
+  Exclude<LlmProviderName, "openrouter">,
+  string[]
+> = {
+  anthropic: [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5",
+    "claude-opus-5-5",
+    "claude-fable-5-2",
+    "claude-3-5-haiku-latest",
+  ],
+  openai: [
+    "gpt-5.4-mini",
+    "gpt-5.4",
+    "gpt-5.4-pro",
+    "gpt-5.5",
+    "gpt-5.5-pro",
+    "gpt-5.6-luna",
+    "gpt-5.6-terra",
+    "gpt-5.6-sol",
+    "gpt-6-sol",
+    "gpt-6.1-sol",
+    "gpt-6-astra",
+  ],
+  groq: [
+    "openai/gpt-oss-20b",
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-safeguard-20b",
+    "qwen/qwen3.8-27b",
+  ],
+};
 
 function formatDate(value: string): string {
   const parsed = new Date(value);
@@ -81,6 +129,8 @@ export function CheckForm({
   curated,
   replayRecordedAt,
   lang = "en",
+  defaultLlmProvider = "openrouter",
+  modelOptions = [],
 }: CheckFormProps) {
   const t = UI_TEXT[lang];
   const [inputMode, setInputMode] = useState<"text" | "url">("text");
@@ -89,6 +139,10 @@ export function CheckForm({
   const [selectedId, setSelectedId] = useState(
     replayMode ? (curated[0]?.id ?? "") : "",
   );
+  const [llmProvider, setLlmProvider] =
+    useState<LlmProviderName>(defaultLlmProvider);
+  const [selectedModel, setSelectedModel] = useState(DEFAULT_MODEL_OPTION);
+  const [customModel, setCustomModel] = useState("");
   const hydrated = useSyncExternalStore(
     subscribeToHydration,
     getClientSnapshot,
@@ -106,9 +160,23 @@ export function CheckForm({
   const inputText = replayMode ? (selectedClaim?.claim ?? "") : text;
   const trimmedLength = inputText.trim().length;
   const trimmedUrl = url.trim();
+  const trimmedCustomModel = customModel.trim();
+  const activeModelOptions =
+    llmProvider === "openrouter"
+      ? modelOptions
+      : DIRECT_PROVIDER_MODELS[llmProvider];
+  const resolvedModel =
+    selectedModel === CUSTOM_MODEL_OPTION
+      ? trimmedCustomModel || undefined
+      : selectedModel === DEFAULT_MODEL_OPTION
+        ? undefined
+        : selectedModel;
+  const customModelValid =
+    selectedModel !== CUSTOM_MODEL_OPTION || trimmedCustomModel.length > 0;
   const canSubmit = replayMode
     ? !running && selectedClaim !== undefined && trimmedLength >= 10
     : !running &&
+      customModelValid &&
       (inputMode === "text"
         ? trimmedLength >= 10 && trimmedLength <= 2000
         : trimmedUrl.startsWith("http://") || trimmedUrl.startsWith("https://"));
@@ -183,10 +251,17 @@ export function CheckForm({
     };
 
     try {
-      const requestBody =
+      const baseBody =
         !replayMode && inputMode === "url"
           ? { url: trimmedUrl }
           : { text: inputText.trim() };
+      const requestBody = replayMode
+        ? baseBody
+        : {
+            ...baseBody,
+            llmProvider,
+            ...(resolvedModel ? { llmModel: resolvedModel } : {}),
+          };
 
       const response = await fetch("/api/check", {
         method: "POST",
@@ -391,6 +466,75 @@ export function CheckForm({
                   <p className="mt-1.5 text-xs text-stone-500">{t.urlHelp}</p>
                 </div>
               )}
+
+              <div className="mt-4 grid gap-3 border-t border-stone-100 pt-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    className="block text-xs font-semibold text-stone-700"
+                    htmlFor="llm-provider"
+                  >
+                    {t.llmProviderLabel}
+                  </label>
+                  <select
+                    className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50/60 px-3 py-2 text-xs text-stone-900 transition-colors focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+                    disabled={running}
+                    id="llm-provider"
+                    onChange={(event) => {
+                      setLlmProvider(event.target.value as LlmProviderName);
+                      setSelectedModel(DEFAULT_MODEL_OPTION);
+                      setCustomModel("");
+                    }}
+                    value={llmProvider}
+                  >
+                    {LLM_PROVIDERS.map((provider) => (
+                      <option key={provider} value={provider}>
+                        {PROVIDER_LABELS[provider]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    className="block text-xs font-semibold text-stone-700"
+                    htmlFor="llm-model"
+                  >
+                    {t.llmModelLabel}
+                  </label>
+                  <select
+                    className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50/60 px-3 py-2 font-mono-code text-xs text-stone-900 transition-colors focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+                    disabled={running}
+                    id="llm-model"
+                    onChange={(event) => setSelectedModel(event.target.value)}
+                    value={selectedModel}
+                  >
+                    <option value={DEFAULT_MODEL_OPTION}>
+                      {t.llmModelDefault}
+                    </option>
+                    {activeModelOptions.map((model) => (
+                      <option key={model} value={model}>
+                        {model}
+                      </option>
+                    ))}
+                    <option value={CUSTOM_MODEL_OPTION}>
+                      {t.llmModelCustomOption}
+                    </option>
+                  </select>
+                  {selectedModel === CUSTOM_MODEL_OPTION && (
+                    <input
+                      aria-label={t.llmModelCustomOption}
+                      className="mt-2 w-full rounded-xl border border-stone-200 bg-stone-50/60 px-3 py-2 font-mono-code text-xs text-stone-900 transition-colors placeholder:text-stone-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+                      disabled={running}
+                      maxLength={120}
+                      onChange={(event) => setCustomModel(event.target.value)}
+                      placeholder={t.llmModelCustomPlaceholder}
+                      required
+                      type="text"
+                      value={customModel}
+                    />
+                  )}
+                </div>
+              </div>
             </div>
           )}
 

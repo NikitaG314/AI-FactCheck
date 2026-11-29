@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NoObjectGeneratedError } from "ai";
 import { z } from "zod/v4";
-import { PipelineError, ProviderNotImplementedError } from "@/lib/errors";
+import { PipelineError } from "@/lib/errors";
 import {
   generateStructuredObject,
   getLLMProvider,
@@ -78,7 +78,7 @@ describe("OpenRouterProvider", () => {
 
     const provider = new OpenRouterProvider("test-key");
     const result = await provider.generateObject({
-      model: "google/gemini-2.0-flash-001",
+      model: "google/gemini-2.5-flash-lite",
       schema: sampleSchema,
       prompt: { prompt: "Test claim" },
     });
@@ -270,31 +270,99 @@ describe("generateStructuredObject failover and retry", () => {
   });
 });
 
-describe("stub providers and config", () => {
-  it.each(["anthropic", "openai", "groq"])(
-    "throws PROVIDER_NOT_IMPLEMENTED for stub %s",
-    async (name) => {
-      const provider = getLLMProvider(name);
-      expect(provider.name).toBe(name);
-      await expect(
-        provider.generateObject({
-          model: "any",
-          schema: sampleSchema,
-          prompt: { prompt: "Test" },
-        }),
-      ).rejects.toBeInstanceOf(ProviderNotImplementedError);
+describe("direct providers and config", () => {
+  it.each([
+    ["anthropic", "ANTHROPIC_API_KEY", "claude-3-5-haiku-latest"],
+    ["openai", "OPENAI_API_KEY", "gpt-5.4-mini"],
+    ["groq", "GROQ_API_KEY", "openai/gpt-oss-20b"],
+  ] as const)(
+    "configures %s provider, requires %s, and returns structured output",
+    async (name, envKey, model) => {
+      const prev = process.env[envKey];
+      delete process.env[envKey];
+      try {
+        const missingKeyProvider = getLLMProvider(name);
+        expect(missingKeyProvider.name).toBe(name);
+        await expect(
+          missingKeyProvider.generateObject({
+            model,
+            schema: sampleSchema,
+            prompt: { prompt: "Test" },
+          }),
+        ).rejects.toMatchObject({ code: "LLM_FAILED" });
 
-      await expect(
-        generateStructuredObject({
-          role: "fast",
+        process.env[envKey] = "test-direct-key";
+        const { generateText } = await import("ai");
+        vi.mocked(generateText).mockResolvedValueOnce({
+          output: { claim: "Water freezes at 0C", checkable: true },
+          usage: {
+            inputTokens: 100,
+            outputTokens: 25,
+            totalTokens: 125,
+            inputTokenDetails: {
+              noCacheTokens: 100,
+              cacheReadTokens: 0,
+              cacheWriteTokens: 0,
+            },
+            outputTokenDetails: { textTokens: 25, reasoningTokens: 0 },
+          },
+          providerMetadata: undefined,
+        } as never);
+
+        const configuredProvider = getLLMProvider(name);
+        const result = await configuredProvider.generateObject({
+          model,
           schema: sampleSchema,
           prompt: { prompt: "Test" },
-          provider,
-          roleModels: { fast: ["any"] },
-        }),
-      ).rejects.toMatchObject({ code: "PROVIDER_NOT_IMPLEMENTED" });
+        });
+        expect(result.data).toEqual({
+          claim: "Water freezes at 0C",
+          checkable: true,
+        });
+        expect(result.usage).toEqual({ tokensIn: 100, tokensOut: 25 });
+        expect(result.model).toBe(model);
+      } finally {
+        if (prev === undefined) {
+          delete process.env[envKey];
+        } else {
+          process.env[envKey] = prev;
+        }
+      }
     },
   );
+
+  it("strips the openai/ prefix when OpenAIProvider receives an OpenRouter-style slug", async () => {
+    const prev = process.env["OPENAI_API_KEY"];
+    process.env["OPENAI_API_KEY"] = "test-openai-key";
+    try {
+      const { generateText } = await import("ai");
+      vi.mocked(generateText).mockResolvedValueOnce({
+        output: { claim: "Test", checkable: true },
+        usage: {
+          inputTokens: 10,
+          outputTokens: 5,
+          totalTokens: 15,
+          inputTokenDetails: { noCacheTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          outputTokenDetails: { textTokens: 5, reasoningTokens: 0 },
+        },
+        providerMetadata: undefined,
+      } as never);
+
+      const provider = getLLMProvider("openai");
+      const result = await provider.generateObject({
+        model: "openai/gpt-4o",
+        schema: sampleSchema,
+        prompt: { prompt: "Test" },
+      });
+      expect(result.model).toBe("gpt-4o");
+    } finally {
+      if (prev === undefined) {
+        delete process.env["OPENAI_API_KEY"];
+      } else {
+        process.env["OPENAI_API_KEY"] = prev;
+      }
+    }
+  });
 
   it("defaults every role to the free router when env is unset", () => {
     const keys = ["MODEL_FAST", "MODEL_STRONG", "MODEL_VISION"] as const;

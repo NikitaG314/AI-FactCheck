@@ -19,6 +19,9 @@
     "eval:gate": "tsx evals/gate.ts"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.111",
+    "@ai-sdk/groq": "^4.0.88",
+    "@ai-sdk/openai": "^4.0.125",
     "@mozilla/readability": "0.6.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@tailwindcss/postcss": "^4.3.5",

@@ -18,6 +18,7 @@ Quote rules:
 - For a neutral classification, return an empty quote.
 - Never paraphrase inside the quote field.
 - Keep the rationale under 240 characters.
+- Write the rationale in the same language as the claim (English or Russian).
 
 Return only JSON that matches the schema.`;
 

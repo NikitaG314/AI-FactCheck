@@ -24,7 +24,7 @@ import {
 } from "@/lib/security/budget";
 import { getCheckGate } from "@/lib/security/concurrency";
 import type { CheckTrace } from "@/lib/trace";
-import { parseCheckRequest } from "@/lib/api/check-request";
+import { parseCheckRequest, type LlmProviderName } from "@/lib/api/check-request";
 import {
   formatSseEvent,
   mapPipelineEventToSse,
@@ -162,12 +162,34 @@ export async function POST(request: NextRequest): Promise<Response> {
       };
 
       try {
+        const DIRECT_PROVIDER_DEFAULT_MODELS: Partial<
+          Record<LlmProviderName, string>
+        > = {
+          anthropic: "claude-3-5-haiku-latest",
+          openai: "gpt-5.4-mini",
+          groq: "openai/gpt-oss-20b",
+        };
+        const isReplay = replayStore.mode === "replay";
+        const llmOverride = isReplay ? undefined : parsed.data.llmProvider;
+        const modelOverride = isReplay ? undefined : parsed.data.llmModel;
+        const effectiveModel =
+          modelOverride ??
+          (llmOverride ? DIRECT_PROVIDER_DEFAULT_MODELS[llmOverride] : undefined);
+        const roleModels = effectiveModel
+          ? {
+              fast: [effectiveModel],
+              strong: [effectiveModel],
+              vision: [effectiveModel],
+            }
+          : undefined;
+
         const result = await runCheck(input, {
-          llm: getLLMProvider(),
+          llm: getLLMProvider(llmOverride),
           searchProviders: createSearchProviders(),
           store: replayStore.mode === "off" ? undefined : replayStore,
           checkId: created.id,
           perCheckBudgetUsd: env.PER_CHECK_BUDGET_USD,
+          roleModels,
           signal: request.signal,
           onEvent: (event: PipelineEvent) => {
             const mapped = mapPipelineEventToSse(event);

@@ -3,8 +3,8 @@ import { estimateCostUsd, getKnownModelPricing } from "./pricing";
 
 describe("pricing", () => {
   it("estimates cost for known models", () => {
-    // google/gemini-2.0-flash-001: $0.10 / 1M in, $0.40 / 1M out
-    const cost = estimateCostUsd("google/gemini-2.0-flash-001", 1_000_000, 500_000);
+    // google/gemini-2.5-flash-lite: $0.10 / 1M in, $0.40 / 1M out
+    const cost = estimateCostUsd("google/gemini-2.5-flash-lite", 1_000_000, 500_000);
     expect(cost).toBeCloseTo(0.3, 6);
   });
 
@@ -23,6 +23,6 @@ describe("pricing", () => {
 
   it("returns undefined from getKnownModelPricing for unknown models", () => {
     expect(getKnownModelPricing("unknown/model")).toBeUndefined();
-    expect(getKnownModelPricing("google/gemini-2.0-flash-001")).toBeDefined();
+    expect(getKnownModelPricing("google/gemini-2.5-flash-lite")).toBeDefined();
   });
 });

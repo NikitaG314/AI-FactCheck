@@ -1,10 +1,20 @@
 import Link from "next/link";
 import { CheckForm } from "@/components/check-form";
+import { LLM_PROVIDERS, type LlmProviderName } from "@/lib/api/check-request";
 import { UI_TEXT } from "@/lib/i18n";
 import { getUiLang } from "@/lib/i18n-server";
+import { getRoleModels } from "@/lib/llm/config";
+import { getKnownModels } from "@/lib/llm/pricing";
 import { loadCuratedClaims } from "@/lib/replay/curated";
 
 export const dynamic = "force-dynamic";
+
+function resolveDefaultProvider(raw: string | undefined): LlmProviderName {
+  const candidate = raw?.toLowerCase();
+  return LLM_PROVIDERS.includes(candidate as LlmProviderName)
+    ? (candidate as LlmProviderName)
+    : "openrouter";
+}
 
 export default async function HomePage() {
   const lang = await getUiLang();
@@ -14,6 +24,11 @@ export default async function HomePage() {
     ? await loadCuratedClaims(process.env["REPLAY_DIR"] ?? "fixtures/replay")
     : [];
   const replayRecordedAt = curated[0]?.recordedAt ?? null;
+  const defaultLlmProvider = resolveDefaultProvider(process.env["LLM_PROVIDER"]);
+  const roleModels = getRoleModels();
+  const modelOptions = Array.from(
+    new Set([...roleModels.fast, ...roleModels.strong, ...getKnownModels()]),
+  );
 
   return (
     <main className="mx-auto w-full max-w-4xl px-4 pb-16 pt-12 sm:pt-16">
@@ -42,7 +57,9 @@ export default async function HomePage() {
 
       <CheckForm
         curated={curated}
+        defaultLlmProvider={defaultLlmProvider}
         lang={lang}
+        modelOptions={modelOptions}
         replayMode={replayMode}
         replayRecordedAt={replayRecordedAt}
       />

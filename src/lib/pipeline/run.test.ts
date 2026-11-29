@@ -47,6 +47,7 @@ function respond(args: GenerateObjectArgs<unknown>): unknown {
             text: "The economy grew by 2.1 percent in the last quarter.",
             centrality: 3,
             checkable: true,
+            notCheckableReason: null,
           },
         ],
       };
