@@ -16,7 +16,8 @@
     "db:migrate": "drizzle-kit migrate",
     "check:emoji": "uv run scripts/check_no_emoji.py",
     "eval": "tsx evals/run.ts",
-    "eval:gate": "tsx evals/gate.ts"
+    "eval:gate": "tsx evals/gate.ts",
+    "eval:compare": "tsx evals/compare.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.111",

@@ -130,9 +130,22 @@ See [RUNBOOK.md](RUNBOOK.md) for dev mode (`docker compose --profile dev up`), h
 ## Evaluation & Samples
 
 - **Evaluation specification**: [docs/eval.md](docs/eval.md)
-- **Run evaluation**: `pnpm eval -- --subset dev --config configs/baseline.json`
+- **Keyless replay benchmark**: `pnpm eval -- --subset replay --config configs/baseline.json`
+- **Live dataset evaluation**: `pnpm eval -- --subset dev --config configs/baseline.json` (experiment presets in `evals/configs/`: `baseline.json`, `pages-3.json`, `pages-10.json`, `tavily-only.json`)
+- **Compare saved eval runs**: `pnpm eval:compare`
 - **Run regression gate**: `pnpm eval:gate`
 - **Standalone HTML samples**: [docs/samples/](docs/samples/) (`c001-supported.html`, `c002-refuted.html`, `c005-insufficient.html`)
+
+### Recorded Baseline Results (commit `957051d`, 2026-12-07)
+
+| Config | Subset | N | Accuracy | Macro-F1 | False-Support | Abstain Precision | Citation Validity | p50 / p95 Latency | Median / p95 Cost |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `baseline` | `replay` (curated fixtures) | 5 | 100.0% | 100.0% | 0.0% | 100.0% | 100.0% | 15 ms / 18 ms | $0.00000 / $0.00000 |
+| `baseline` | `dev` (live OpenRouter + search) | 10 | 50.0% | 50.4% | 0.0% | 28.6% | 71.7% | 22.8 s / 45.8 s | $0.00018 / $0.00046 |
+
+Notes on the live `dev` baseline run (`configs/baseline.json`, OpenRouter free-first + fallback):
+- All 10 claims (8 English, 2 Russian) completed without runtime errors; every misclassification was conservative (`INSUFFICIENT` or `MIXED`, keeping false-support rate at `0.0%`).
+- Confidence calibration on `dev`: `medium` `1/1` (`100.0%`), `low` `4/9` (`44.4%`).
 
 ---
 
@@ -166,5 +179,5 @@ pnpm audit --prod
 
 - English and Russian inputs are supported; other languages are rejected with `LANGUAGE_UNSUPPORTED`.
 - Image ingest is not enabled in this build.
-- Live E1-E6 model/provider comparison sweeps require live API keys and are not committed as live runs in this repository.
+- Live multi-config E1-E6 comparison sweeps across presets and `--subset test` are not yet recorded; only the `baseline` `replay` and `dev` runs are documented above.
 - Automated analysis is not a substitute for professional fact-checking. Results are limited to the retrieved sources shown with each check.

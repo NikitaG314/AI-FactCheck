@@ -43,8 +43,11 @@ __pycache__/
 AGENTS.md
 PROGRESS.md
 
-# Evals cache
+# Evals cache and timestamped outputs (keep committed baseline)
 evals/cache/
+evals/results/*.json
+evals/results/*.md
+!evals/results/baseline.json
 
 # Git
 .git/

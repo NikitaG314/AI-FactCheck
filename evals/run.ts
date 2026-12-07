@@ -1,12 +1,19 @@
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { loadEnvFile } from "node:process";
 import { z } from "zod/v4";
-import { getLLMProvider, type RoleModelMap } from "@/lib/llm";
+import { getLLMProvider, type LLMProvider, type RoleModelMap } from "@/lib/llm";
 import { mapWithConcurrency } from "@/lib/pipeline/concurrency";
 import { runCheck } from "@/lib/pipeline/run";
 import { ReplayStore } from "@/lib/replay";
+import {
+  findCuratedClaim,
+  loadCuratedClaims,
+  type CuratedClaim,
+} from "@/lib/replay/curated";
 import { createSearchProviders } from "@/lib/search";
 import { loadDataset, type EvalRecord } from "./loader";
 import {
@@ -19,6 +26,9 @@ import {
 const configSchema = z.object({
   name: z.string().min(1),
   concurrency: z.number().int().min(1).max(10).default(3),
+  maxSources: z.number().int().min(1).max(20).optional(),
+  searchProviders: z.array(z.enum(["tavily", "serper", "exa"])).optional(),
+  llmProvider: z.enum(["openrouter", "anthropic", "openai", "groq"]).optional(),
   roleModels: z
     .object({
       fast: z.array(z.string()).optional(),
@@ -27,6 +37,8 @@ const configSchema = z.object({
     })
     .optional(),
 });
+
+export type EvalConfig = z.infer<typeof configSchema>;
 
 export interface EvalReport {
   timestamp: string;
@@ -51,32 +63,42 @@ function getGitCommit(): string {
   }
 }
 
-function parseArgs(argv: string[]): {
-  subset: "dev" | "test";
+export function parseEvalArgs(argv: string[]): {
+  subset: "dev" | "test" | "replay";
   configPath: string;
   limit?: number;
+  replay: boolean;
 } {
-  let subset: "dev" | "test" = "dev";
+  let subset: "dev" | "test" | "replay" = "dev";
   let configPath = "evals/configs/baseline.json";
   let limit: number | undefined;
+  let replay = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--subset" && argv[i + 1]) {
       const val = argv[++i];
-      if (val !== "dev" && val !== "test") {
-        throw new Error(`Invalid --subset "${val}". Expected dev or test.`);
+      if (val !== "dev" && val !== "test" && val !== "replay") {
+        throw new Error(`Invalid --subset "${val}". Expected dev, test, or replay.`);
       }
       subset = val;
+      if (val === "replay") {
+        replay = true;
+      }
     } else if (arg === "--config" && argv[i + 1]) {
-      const val = argv[++i]!;
-      configPath = val.startsWith("evals/") ? val : join("evals", val);
+      const val = argv[i + 1];
+      i += 1;
+      if (val) {
+        configPath = val.startsWith("evals/") ? val : join("evals", val);
+      }
     } else if (arg === "--limit" && argv[i + 1]) {
       limit = Number(argv[++i]);
+    } else if (arg === "--replay") {
+      replay = true;
     }
   }
 
-  return { subset, configPath, limit };
+  return { subset, configPath, limit, replay };
 }
 
 export function renderMarkdownReport(report: EvalReport): string {
@@ -109,6 +131,14 @@ export function renderMarkdownReport(report: EvalReport): string {
     `| Latency p50 / p95 | ${metrics.p50LatencyMs} ms / ${metrics.p95LatencyMs} ms |`,
     `| Cost median / p95 | $${metrics.medianCostUsd.toFixed(5)} / $${metrics.p95CostUsd.toFixed(5)} |`,
     "",
+    "## Calibration by Confidence",
+    "",
+    "| Confidence | Count | Correct | Accuracy |",
+    "|------------|-------|---------|----------|",
+    `| high | ${metrics.calibration.high.count} | ${metrics.calibration.high.correct} | ${pct(metrics.calibration.high.accuracy)} |`,
+    `| medium | ${metrics.calibration.medium.count} | ${metrics.calibration.medium.correct} | ${pct(metrics.calibration.medium.accuracy)} |`,
+    `| low | ${metrics.calibration.low.count} | ${metrics.calibration.low.correct} | ${pct(metrics.calibration.low.accuracy)} |`,
+    "",
     "## Confusion Matrix (rows = gold, cols = predicted)",
     "",
     "| Gold \\ Predicted | SUPPORTED | REFUTED | INSUFFICIENT |",
@@ -123,7 +153,7 @@ export function renderMarkdownReport(report: EvalReport): string {
       ? ["No misclassifications in this run."]
       : errors.map(
           (e) =>
-            `- \`${e.id}\`: gold=${e.goldLabel}, pred=${e.predictedLabel} (${collapseLabel(e.predictedLabel)}) — ${e.claim}`,
+            `- \`${e.id}\`: gold=${e.goldLabel}, pred=${e.predictedLabel} (${collapseLabel(e.predictedLabel)})${e.error ? ` [err: ${e.error}]` : ""} — ${e.claim}`,
         )),
     "",
   ];
@@ -133,17 +163,52 @@ export function renderMarkdownReport(report: EvalReport): string {
 
 async function evaluateRecord(
   record: EvalRecord,
-  roleModels: Partial<RoleModelMap> | undefined,
+  config: EvalConfig,
   store: ReplayStore,
+  curatedClaims: readonly CuratedClaim[],
 ): Promise<EvalPrediction> {
   try {
+    const allProviders = createSearchProviders(
+      store.mode === "replay"
+        ? { ...process.env, REPLAY_MODE: "replay" }
+        : process.env,
+    );
+    const searchProviders = config.searchProviders
+      ? allProviders.filter((p) =>
+          config.searchProviders?.includes(p.name as "tavily" | "serper" | "exa"),
+        )
+      : allProviders;
+
+    const replayLlm: LLMProvider = {
+      name: config.llmProvider ?? "openrouter",
+      supportsVision: true,
+      async generateObject() {
+        throw new Error("Network call attempted during replay");
+      },
+    };
+    const curated =
+      store.mode === "replay"
+        ? findCuratedClaim(curatedClaims, record.claim)
+        : undefined;
+
     const result = await runCheck(
       { type: "text", text: record.claim },
       {
-        llm: getLLMProvider(),
-        searchProviders: createSearchProviders(),
-        roleModels,
+        llm:
+          store.mode === "replay" && store.scope === "all"
+            ? replayLlm
+            : getLLMProvider(config.llmProvider),
+        searchProviders,
+        fetchPage:
+          store.mode === "replay"
+            ? async () => {
+                throw new Error("Live fetch attempted during replay");
+              }
+            : undefined,
+        roleModels: config.roleModels as Partial<RoleModelMap> | undefined,
+        maxSources: config.maxSources,
         store: store.mode === "off" ? undefined : store,
+        now: curated ? () => new Date(curated.recordedAt) : undefined,
         checkId: `eval-${record.id}`,
       },
     );
@@ -184,30 +249,47 @@ async function evaluateRecord(
   }
 }
 
-async function main(): Promise<void> {
-  const { subset, configPath, limit } = parseArgs(process.argv.slice(2));
-  const rawConfig = await readFile(configPath, "utf8");
+export async function runEval(args: {
+  subset: "dev" | "test" | "replay";
+  configPath: string;
+  limit?: number;
+  replay?: boolean;
+  replayDir?: string;
+}): Promise<{ report: EvalReport; jsonPath: string; mdPath: string }> {
+  const rawConfig = await readFile(args.configPath, "utf8");
   const config = configSchema.parse(JSON.parse(rawConfig));
 
-  const datasetPath = join("evals", "dataset", `${subset}.jsonl`);
+  const datasetPath = join("evals", "dataset", `${args.subset}.jsonl`);
   const rawDataset = await readFile(datasetPath, "utf8");
   const allRecords = await loadDataset(datasetPath);
-  const records = limit ? allRecords.slice(0, limit) : allRecords;
+  const records = args.limit ? allRecords.slice(0, args.limit) : allRecords;
+
+  const isReplayAll = args.replay || args.subset === "replay";
+  const replayDir =
+    args.replayDir ??
+    process.env["REPLAY_DIR"] ??
+    (isReplayAll ? "fixtures/replay" : "evals/cache");
 
   const store = new ReplayStore({
-    mode:
-      (process.env["REPLAY_MODE"] as "off" | "record" | "replay" | undefined) ??
-      "off",
-    scope:
-      (process.env["REPLAY_SCOPE"] as "all" | "search_fetch" | undefined) ??
-      "search_fetch",
-    dir: process.env["REPLAY_DIR"] ?? "evals/cache",
+    mode: isReplayAll
+      ? "replay"
+      : ((process.env["REPLAY_MODE"] as "off" | "record" | "replay" | undefined) ??
+        "off"),
+    scope: isReplayAll
+      ? "all"
+      : ((process.env["REPLAY_SCOPE"] as "all" | "search_fetch" | undefined) ??
+        "search_fetch"),
+    dir: replayDir,
   });
+
+  const curatedClaims =
+    store.mode === "replay" ? await loadCuratedClaims(replayDir) : [];
 
   const predictions = await mapWithConcurrency(
     records,
     config.concurrency,
-    (record: EvalRecord) => evaluateRecord(record, config.roleModels, store),
+    (record: EvalRecord) =>
+      evaluateRecord(record, config, store, curatedClaims),
   );
 
   const metrics = computeEvalMetrics(predictions);
@@ -215,7 +297,7 @@ async function main(): Promise<void> {
   const report: EvalReport = {
     timestamp,
     configName: config.name,
-    subset,
+    subset: args.subset,
     gitCommit: getGitCommit(),
     configHash: sha256(rawConfig),
     datasetHash: sha256(rawDataset),
@@ -230,6 +312,24 @@ async function main(): Promise<void> {
 
   await writeFile(jsonPath, JSON.stringify(report, null, 2), "utf8");
   await writeFile(mdPath, renderMarkdownReport(report), "utf8");
+
+  return { report, jsonPath, mdPath };
+}
+
+export function loadLocalEnv(cwd: string = process.cwd()): void {
+  for (const name of [".env.local", ".env"]) {
+    const file = join(cwd, name);
+    if (existsSync(file)) {
+      loadEnvFile(file);
+    }
+  }
+}
+
+async function main(): Promise<void> {
+  loadLocalEnv();
+  const parsed = parseEvalArgs(process.argv.slice(2));
+  const { report, jsonPath } = await runEval(parsed);
+  const { metrics } = report;
 
   console.log(`Eval complete: ${jsonPath}`);
   console.log(

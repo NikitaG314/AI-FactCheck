@@ -1,0 +1,111 @@
+{
+  "timestamp": "2026-12-07T15-40-40-041Z",
+  "configName": "baseline",
+  "subset": "replay",
+  "gitCommit": "957051d",
+  "configHash": "9c326f2aa9ec",
+  "datasetHash": "749e0d1288a1",
+  "metrics": {
+    "total": 5,
+    "accuracy": 1,
+    "macroF1": 1,
+    "confusionMatrix": {
+      "SUPPORTED": {
+        "SUPPORTED": 2,
+        "REFUTED": 0,
+        "INSUFFICIENT": 0
+      },
+      "REFUTED": {
+        "SUPPORTED": 0,
+        "REFUTED": 2,
+        "INSUFFICIENT": 0
+      },
+      "INSUFFICIENT": {
+        "SUPPORTED": 0,
+        "REFUTED": 0,
+        "INSUFFICIENT": 1
+      }
+    },
+    "falseSupportRate": 0,
+    "abstainPrecision": 1,
+    "citationValidityRate": 1,
+    "p50LatencyMs": 15,
+    "p95LatencyMs": 18,
+    "medianCostUsd": 0,
+    "p95CostUsd": 0,
+    "calibration": {
+      "high": {
+        "count": 0,
+        "correct": 0,
+        "accuracy": 0
+      },
+      "medium": {
+        "count": 2,
+        "correct": 2,
+        "accuracy": 1
+      },
+      "low": {
+        "count": 3,
+        "correct": 3,
+        "accuracy": 1
+      }
+    }
+  },
+  "predictions": [
+    {
+      "id": "c001",
+      "claim": "Water boils at 100 degrees Celsius at standard atmospheric pressure.",
+      "goldLabel": "SUPPORTED",
+      "predictedLabel": "SUPPORTED",
+      "confidence": "low",
+      "latencyMs": 18,
+      "costUsd": 0,
+      "citationsTotal": 2,
+      "citationsValid": 2
+    },
+    {
+      "id": "c002",
+      "claim": "The Great Wall of China is visible from the Moon with the naked eye.",
+      "goldLabel": "REFUTED",
+      "predictedLabel": "REFUTED",
+      "confidence": "medium",
+      "latencyMs": 16,
+      "costUsd": 0,
+      "citationsTotal": 2,
+      "citationsValid": 2
+    },
+    {
+      "id": "c003",
+      "claim": "The James Webb Space Telescope launched in December 2021.",
+      "goldLabel": "SUPPORTED",
+      "predictedLabel": "SUPPORTED",
+      "confidence": "medium",
+      "latencyMs": 15,
+      "costUsd": 0,
+      "citationsTotal": 2,
+      "citationsValid": 2
+    },
+    {
+      "id": "c004",
+      "claim": "Humans only use ten percent of their brains.",
+      "goldLabel": "REFUTED",
+      "predictedLabel": "REFUTED",
+      "confidence": "low",
+      "latencyMs": 5,
+      "costUsd": 0,
+      "citationsTotal": 2,
+      "citationsValid": 2
+    },
+    {
+      "id": "c005",
+      "claim": "An unpublished internal memo proves a secret underground city exists beneath Antarctica.",
+      "goldLabel": "INSUFFICIENT",
+      "predictedLabel": "INSUFFICIENT",
+      "confidence": "low",
+      "latencyMs": 4,
+      "costUsd": 0,
+      "citationsTotal": 1,
+      "citationsValid": 1
+    }
+  ]
+}

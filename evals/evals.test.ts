@@ -1,7 +1,18 @@
+import { mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { formatComparisonTable } from "./compare";
 import { checkRegressionGate } from "./gate";
 import { loadDataset, parseDatasetJsonl } from "./loader";
 import { collapseLabel, computeEvalMetrics, type EvalPrediction } from "./metrics";
+import {
+  loadLocalEnv,
+  parseEvalArgs,
+  renderMarkdownReport,
+  runEval,
+  type EvalReport,
+} from "./run";
 
 describe("eval dataset loader", () => {
   it("loads valid committed dev and test datasets", async () => {
@@ -126,5 +137,118 @@ describe("eval regression gate", () => {
         { macroF1: 0.85, falseSupportRate: 0.1 },
       ).passed,
     ).toBe(false);
+  });
+});
+
+describe("eval runner, reporter, and comparison", () => {
+  it("parses CLI flags including replay subset and limit", () => {
+    const parsed = parseEvalArgs([
+      "--subset",
+      "replay",
+      "--config",
+      "configs/pages-3.json",
+      "--limit",
+      "3",
+      "--replay",
+    ]);
+    expect(parsed).toEqual({
+      subset: "replay",
+      configPath: join("evals", "configs", "pages-3.json"),
+      limit: 3,
+      replay: true,
+    });
+  });
+
+  it("renders markdown report with calibration and error categories", () => {
+    const predictions: EvalPrediction[] = [
+      {
+        id: "r1",
+        claim: "Sample supported claim",
+        goldLabel: "SUPPORTED",
+        predictedLabel: "SUPPORTED",
+        confidence: "high",
+        latencyMs: 1200,
+        costUsd: 0.001,
+        citationsTotal: 2,
+        citationsValid: 2,
+      },
+      {
+        id: "r2",
+        claim: "Sample errored claim",
+        goldLabel: "REFUTED",
+        predictedLabel: "INSUFFICIENT",
+        confidence: "low",
+        latencyMs: 500,
+        costUsd: 0,
+        citationsTotal: 0,
+        citationsValid: 0,
+        error: "TIMEOUT",
+      },
+    ];
+    const report: EvalReport = {
+      timestamp: "2026-12-07T00:00:00.000Z",
+      configName: "baseline",
+      subset: "replay",
+      gitCommit: "abc1234",
+      configHash: "cfg123",
+      datasetHash: "ds123",
+      metrics: computeEvalMetrics(predictions),
+      predictions,
+    };
+
+    const md = renderMarkdownReport(report);
+    expect(md).toContain("## Calibration by Confidence");
+    expect(md).toContain("## Confusion Matrix");
+    expect(md).toContain("## Top error categories");
+    expect(md).toContain("[err: TIMEOUT]");
+
+    const table = formatComparisonTable([report]);
+    expect(table).toContain("| Config | Subset | N | Accuracy | Macro-F1 |");
+    expect(table).toContain("| baseline | replay | 2 |");
+  });
+
+  it("runs keyless replay eval end-to-end across curated fixtures", async () => {
+    const { report, jsonPath, mdPath } = await runEval({
+      subset: "replay",
+      configPath: "evals/configs/baseline.json",
+    });
+
+    try {
+      expect(report.predictions).toHaveLength(5);
+      expect(report.metrics.accuracy).toBe(1);
+      expect(report.metrics.falseSupportRate).toBe(0);
+      expect(report.metrics.citationValidityRate).toBe(1);
+    } finally {
+      await unlink(jsonPath).catch(() => {});
+      await unlink(mdPath).catch(() => {});
+    }
+  });
+
+  it("loads .env.local and .env without overriding existing process env", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "factcheck-eval-env-"));
+    const kFromEnv = "__EVAL_TEST_FROM_ENV";
+    const kOverride = "__EVAL_TEST_OVERRIDE";
+    const kPreset = "__EVAL_TEST_PRESET";
+    process.env[kPreset] = "from_shell";
+
+    try {
+      await writeFile(
+        join(dir, ".env"),
+        `${kFromEnv}=base\n${kOverride}=from_env\n${kPreset}=from_file\n`,
+        "utf8",
+      );
+      await writeFile(join(dir, ".env.local"), `${kOverride}=from_local\n`, "utf8");
+
+      loadLocalEnv(dir);
+
+      expect(process.env[kFromEnv]).toBe("base");
+      expect(process.env[kOverride]).toBe("from_local");
+      expect(process.env[kPreset]).toBe("from_shell");
+    } finally {
+      delete process.env[kFromEnv];
+      delete process.env[kOverride];
+      delete process.env[kPreset];
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
