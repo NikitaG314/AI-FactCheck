@@ -122,6 +122,7 @@ See [RUNBOOK.md](RUNBOOK.md) for dev mode (`docker compose --profile dev up`), h
 | `POST /api/check` | Validates input, acquires concurrency/budget guards, and streams SSE progress events |
 | `GET /api/c/[slug]/export?format=json\|html` | Downloads stored result as JSON or standalone offline HTML (with strict CSP headers) |
 | `DELETE /api/c/[slug]` | Deletes a stored check from Postgres |
+| `GET /api/metrics` | Runtime observability metrics (`?format=prometheus` for Prometheus text format) |
 | `GET /api/health` | Database connectivity healthcheck (`{ status: "ok", db: "ok" }`) |
 
 ---

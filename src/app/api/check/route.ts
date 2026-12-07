@@ -23,6 +23,8 @@ import {
   utcDayKey,
 } from "@/lib/security/budget";
 import { getCheckGate } from "@/lib/security/concurrency";
+import { logEvent } from "@/lib/observability/logger";
+import { getMetricsRegistry } from "@/lib/observability/metrics";
 import type { CheckTrace } from "@/lib/trace";
 import { parseCheckRequest, type LlmProviderName } from "@/lib/api/check-request";
 import {
@@ -47,6 +49,8 @@ function errorResponse(
   retryable: boolean,
   status: number,
 ): NextResponse {
+  getMetricsRegistry().recordRejected(code);
+  logEvent("warn", "check.rejected", { code, status, retryable });
   return NextResponse.json({ code, message, retryable }, { status });
 }
 
@@ -183,6 +187,13 @@ export async function POST(request: NextRequest): Promise<Response> {
             }
           : undefined;
 
+        logEvent("info", "check.start", {
+          checkId: created.id,
+          inputType: input.type,
+          inputLength: input.text.length,
+          replayMode: replayStore.mode,
+        });
+
         const result = await runCheck(input, {
           llm: getLLMProvider(llmOverride),
           searchProviders: createSearchProviders(),
@@ -203,6 +214,17 @@ export async function POST(request: NextRequest): Promise<Response> {
         costUsd = result.costUsd;
         latencyMs = result.latencyMs;
 
+        const citationsRejected = result.claims.reduce(
+          (sum, claim) => sum + claim.citationRejected,
+          0,
+        );
+        getMetricsRegistry().recordCheckSuccess({
+          latencyMs,
+          costUsd,
+          trace,
+          citationsRejected,
+        });
+
         await completeCheck(db, {
           checkId: created.id,
           result,
@@ -215,12 +237,32 @@ export async function POST(request: NextRequest): Promise<Response> {
           // discard it.
         }
 
+        logEvent("info", "check.done", {
+          checkId: created.id,
+          slug: created.slug,
+          overallLabel: result.overall.label,
+          latencyMs,
+          costUsd,
+          citationsRejected,
+        });
+
         send("done", {
           slug: created.slug,
           overall: result.overall,
         });
       } catch (err) {
         const payload = toErrorPayload(err);
+        getMetricsRegistry().recordCheckFailure({
+          code: payload.code,
+          latencyMs,
+          trace,
+        });
+        logEvent("error", "check.failed", {
+          checkId: created.id,
+          code: payload.code,
+          message: payload.message,
+          retryable: payload.retryable,
+        });
         try {
           await markCheckFailed(db, created.id, { trace, costUsd, latencyMs });
         } catch {

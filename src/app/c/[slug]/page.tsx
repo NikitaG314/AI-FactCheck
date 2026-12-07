@@ -5,6 +5,7 @@ import { db } from "@/db/client";
 import { getCheckBySlug } from "@/db/repository";
 import { DeleteCheckButton } from "@/components/delete-check-button";
 import { ResultView } from "@/components/result-view";
+import { TracePanel } from "@/components/trace-panel";
 import { UI_TEXT } from "@/lib/i18n";
 import { getUiLang } from "@/lib/i18n-server";
 
@@ -87,6 +88,8 @@ export default async function ResultPage({
       </header>
 
       <ResultView claims={check.claims} lang={lang} overall={check.overall} />
+
+      <TracePanel lang={lang} trace={check.trace} />
 
       <p className="mt-6 text-sm text-slate-500">
         {t.resultFooterBefore}{" "}

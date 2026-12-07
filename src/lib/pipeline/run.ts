@@ -10,6 +10,7 @@
 import { randomUUID } from "node:crypto";
 import { PipelineError } from "@/lib/errors";
 import type { LLMProvider, RoleModelMap } from "@/lib/llm";
+import { logEvent } from "@/lib/observability/logger";
 import {
   wrapLLMProvider,
   wrapSearchProvider,
@@ -109,6 +110,18 @@ function recordStep(
   budgetUsd: number,
 ): void {
   addStepTrace(trace, step);
+  logEvent(step.error ? "warn" : "info", "pipeline.step", {
+    checkId: trace.checkId,
+    step: step.step,
+    durationMs: step.durationMs,
+    provider: step.provider,
+    model: step.model,
+    tokensIn: step.tokensIn,
+    tokensOut: step.tokensOut,
+    costUsd: step.costUsd,
+    retries: step.retries,
+    error: step.error,
+  });
   if (trace.totalCostUsd > budgetUsd) {
     throw new PipelineError({
       step: "budget",
@@ -423,6 +436,17 @@ export async function runCheck(
 
   const overall = aggregateOverall(results);
   const latencyMs = Math.round(performance.now() - started);
+
+  logEvent("info", "pipeline.done", {
+    checkId: trace.checkId,
+    claimsCount: results.length,
+    overallLabel: overall.label,
+    overallScore: overall.score,
+    latencyMs,
+    costUsd: Number(trace.totalCostUsd.toFixed(6)),
+    totalTokensIn: trace.totalTokensIn,
+    totalTokensOut: trace.totalTokensOut,
+  });
 
   emit({
     type: "done",
