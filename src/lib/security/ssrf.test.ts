@@ -116,6 +116,15 @@ describe("assertUrlAllowed", () => {
     ).rejects.toMatchObject({ code: "FETCH_BLOCKED" });
   });
 
+  it("blocks non-standard TCP ports", async () => {
+    await expect(
+      assertUrlAllowed("https://example.com:8080/internal"),
+    ).rejects.toMatchObject({ code: "FETCH_BLOCKED" });
+    await expect(
+      assertUrlAllowed("http://example.com:6379/"),
+    ).rejects.toMatchObject({ code: "FETCH_BLOCKED" });
+  });
+
   it("blocks private IP literals including decimal and hex encodings", async () => {
     for (const url of [
       "http://127.0.0.1/",

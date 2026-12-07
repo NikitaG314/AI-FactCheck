@@ -8,6 +8,7 @@ import { ResultView } from "@/components/result-view";
 import { TracePanel } from "@/components/trace-panel";
 import { UI_TEXT } from "@/lib/i18n";
 import { getUiLang } from "@/lib/i18n-server";
+import { isSafeSlug } from "@/lib/security/slug";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,9 @@ export default async function ResultPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  if (!isSafeSlug(slug)) {
+    notFound();
+  }
   const [check, lang] = await Promise.all([getCheckBySlug(db, slug), getUiLang()]);
   const t = UI_TEXT[lang];
 

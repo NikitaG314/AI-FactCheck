@@ -137,4 +137,33 @@ describe("toErrorPayload", () => {
       retryable: false,
     });
   });
+
+  it("redacts raw upstream LLM SDK errors while keeping missing-key hints", () => {
+    expect(
+      toErrorPayload(
+        new PipelineError({
+          step: "llm",
+          code: "LLM_FAILED",
+          message: 'LLM call failed on model "m1": Bearer sk-leaked response body',
+          retryable: false,
+        }),
+      ),
+    ).toEqual({
+      code: "LLM_FAILED",
+      message:
+        "Language model request failed. Check server configuration or try again.",
+      retryable: false,
+    });
+
+    expect(
+      toErrorPayload(
+        new PipelineError({
+          step: "llm",
+          code: "LLM_FAILED",
+          message: "OPENROUTER_API_KEY is required when LLM_PROVIDER=openrouter",
+          retryable: false,
+        }),
+      ).message,
+    ).toBe("OPENROUTER_API_KEY is required when LLM_PROVIDER=openrouter");
+  });
 });

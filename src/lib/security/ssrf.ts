@@ -447,6 +447,10 @@ export async function assertUrlAllowed(
     throw blocked("URLs with embedded credentials are not allowed");
   }
 
+  if (url.port !== "" && url.port !== "80" && url.port !== "443") {
+    throw blocked(`Non-standard port "${url.port}" is not allowed`);
+  }
+
   const hostname = normalizeHostname(url.hostname);
   if (hostname.length === 0) {
     throw blocked("URL has an empty hostname");

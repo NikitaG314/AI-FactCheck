@@ -17,12 +17,17 @@ import {
 } from "@/lib/replay/curated";
 import { createSearchProviders } from "@/lib/search";
 import {
-  assertDailyBudget,
   createPostgresBudgetStore,
-  recordDailySpend,
+  reconcileDailySpend,
+  reserveDailyBudget,
   utcDayKey,
 } from "@/lib/security/budget";
 import { getCheckGate } from "@/lib/security/concurrency";
+import {
+  isJsonContentType,
+  isSameOriginRequest,
+  readJsonBodyWithLimit,
+} from "@/lib/security/http-request";
 import { logEvent } from "@/lib/observability/logger";
 import { getMetricsRegistry } from "@/lib/observability/metrics";
 import type { CheckTrace } from "@/lib/trace";
@@ -55,19 +60,35 @@ function errorResponse(
 }
 
 export async function POST(request: NextRequest): Promise<Response> {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
+  if (!isSameOriginRequest(request)) {
     return errorResponse(
-      "INPUT_INVALID",
-      "Request body must be valid JSON",
+      "FORBIDDEN",
+      "Cross-origin requests are not allowed",
       false,
-      400,
+      403,
     );
   }
 
-  const parsed = parseCheckRequest(body);
+  if (!isJsonContentType(request)) {
+    return errorResponse(
+      "INPUT_INVALID",
+      "Content-Type must be application/json",
+      false,
+      415,
+    );
+  }
+
+  const rawBody = await readJsonBodyWithLimit(request);
+  if (!rawBody.ok) {
+    return errorResponse(
+      rawBody.code,
+      rawBody.message,
+      false,
+      rawBody.status,
+    );
+  }
+
+  const parsed = parseCheckRequest(rawBody.data);
   if (!parsed.ok) {
     return errorResponse("INPUT_INVALID", parsed.message, false, 400);
   }
@@ -116,13 +137,34 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   const budgetStore = createPostgresBudgetStore(db);
   const day = utcDayKey();
+  const reserveTarget =
+    env.REPLAY_MODE === "replay" ? 0 : env.PER_CHECK_BUDGET_USD;
+  let reservedUsd = 0;
   try {
-    await assertDailyBudget(budgetStore, env.DAILY_BUDGET_USD, day);
+    reservedUsd = await reserveDailyBudget(
+      budgetStore,
+      env.DAILY_BUDGET_USD,
+      reserveTarget,
+      day,
+    );
   } catch (err) {
     release();
     const payload = toErrorPayload(err);
     return errorResponse(payload.code, payload.message, payload.retryable, 402);
   }
+
+  let budgetSettled = false;
+  const settleBudgetOnce = async (actualCostUsd: number): Promise<void> => {
+    if (budgetSettled) {
+      return;
+    }
+    budgetSettled = true;
+    try {
+      await reconcileDailySpend(budgetStore, reservedUsd, actualCostUsd, day);
+    } catch {
+      // Best effort: reconciliation failure must not mask the primary response.
+    }
+  };
 
   let created: { id: string; slug: string };
   try {
@@ -132,6 +174,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       sourceUrl: input.sourceUrl ?? null,
     });
   } catch {
+    await settleBudgetOnce(0);
     release();
     return errorResponse(
       "INTERNAL",
@@ -230,12 +273,7 @@ export async function POST(request: NextRequest): Promise<Response> {
           result,
         });
 
-        try {
-          await recordDailySpend(budgetStore, result.costUsd, day);
-        } catch {
-          // The result is already stored; a ledger write failure must not
-          // discard it.
-        }
+        await settleBudgetOnce(result.costUsd);
 
         logEvent("info", "check.done", {
           checkId: created.id,
@@ -270,6 +308,7 @@ export async function POST(request: NextRequest): Promise<Response> {
         }
         send("error", payload);
       } finally {
+        await settleBudgetOnce(costUsd ?? 0);
         releaseOnce();
         try {
           controller.close();
@@ -279,6 +318,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       }
     },
     cancel() {
+      void settleBudgetOnce(0);
       releaseOnce();
     },
   });

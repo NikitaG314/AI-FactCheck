@@ -3,7 +3,9 @@ import { PipelineError } from "@/lib/errors";
 import {
   assertDailyBudget,
   assertWithinDailyBudget,
+  reconcileDailySpend,
   recordDailySpend,
+  reserveDailyBudget,
   utcDayKey,
   type BudgetStore,
 } from "./budget";
@@ -19,6 +21,21 @@ function memoryStore(initial: Record<string, number> = {}): BudgetStore & {
     },
     async addSpentUsd(day: string, amountUsd: number): Promise<void> {
       spent[day] = (spent[day] ?? 0) + amountUsd;
+    },
+    async reserveUsd(
+      day: string,
+      reserveAmountUsd: number,
+      dailyLimitUsd: number,
+    ): Promise<{ reserved: boolean; spentUsd: number }> {
+      const current = spent[day] ?? 0;
+      if (current + reserveAmountUsd > dailyLimitUsd) {
+        return { reserved: false, spentUsd: current };
+      }
+      spent[day] = current + reserveAmountUsd;
+      return { reserved: true, spentUsd: spent[day] };
+    },
+    async adjustSpentUsd(day: string, deltaUsd: number): Promise<void> {
+      spent[day] = Math.max(0, (spent[day] ?? 0) + deltaUsd);
     },
   };
 }
@@ -74,5 +91,33 @@ describe("recordDailySpend", () => {
     await recordDailySpend(store, 0, "2026-03-09");
     await recordDailySpend(store, -1, "2026-03-09");
     expect(store.spent["2026-03-09"]).toBeUndefined();
+  });
+});
+
+describe("reserveDailyBudget and reconcileDailySpend", () => {
+  it("prevents concurrent reservations from exceeding the daily cap and settles actual cost", async () => {
+    const store = memoryStore({ "2026-12-07": 0.3 });
+    const [r1, r2, r3] = await Promise.allSettled([
+      reserveDailyBudget(store, 0.75, 0.25, "2026-12-07"),
+      reserveDailyBudget(store, 0.75, 0.25, "2026-12-07"),
+      reserveDailyBudget(store, 0.75, 0.25, "2026-12-07"),
+    ]);
+
+    const fulfilled = [r1, r2, r3].filter((r) => r.status === "fulfilled");
+    const rejected = [r1, r2, r3].filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(2);
+    expect(store.spent["2026-12-07"]).toBeCloseTo(0.55);
+
+    await reconcileDailySpend(store, 0.25, 0.01, "2026-12-07");
+    expect(store.spent["2026-12-07"]).toBeCloseTo(0.31);
+  });
+
+  it("refunds full reservation on failure", async () => {
+    const store = memoryStore();
+    const reserved = await reserveDailyBudget(store, 1.0, 0.25, "2026-12-07");
+    expect(reserved).toBe(0.25);
+    await reconcileDailySpend(store, reserved, 0, "2026-12-07");
+    expect(store.spent["2026-12-07"]).toBe(0);
   });
 });

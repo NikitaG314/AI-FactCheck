@@ -38,6 +38,13 @@ describe("structured logger", () => {
     expect(parsed["event"]).toBe("check.done");
     expect(parsed["checkId"]).toBe("chk-2");
     expect(String(record["message"])).toContain("...[truncated 350 chars]");
+
+    const scrubbed = sanitizeLogFields({
+      message: "Upstream error Bearer secret-tok and key sk-or-1234567890",
+    });
+    expect(scrubbed["message"]).not.toContain("secret-tok");
+    expect(scrubbed["message"]).not.toContain("sk-or-1234567890");
+    expect(String(scrubbed["message"])).toContain("[REDACTED_SECRET]");
   });
 });
 

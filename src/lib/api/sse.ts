@@ -60,11 +60,28 @@ export function mapPipelineEventToSse(event: PipelineEvent): SseMessage | null {
   }
 }
 
+const SAFE_LLM_PREFIXES = [
+  "No models configured",
+];
+
+function sanitizePipelineErrorMessage(err: PipelineError): string {
+  if (err.code !== "LLM_FAILED") {
+    return err.message;
+  }
+  const isSafeConfigHint =
+    err.message.includes("is required when LLM_PROVIDER=") ||
+    SAFE_LLM_PREFIXES.some((prefix) => err.message.startsWith(prefix));
+  if (isSafeConfigHint) {
+    return err.message;
+  }
+  return "Language model request failed. Check server configuration or try again.";
+}
+
 export function toErrorPayload(err: unknown): ErrorPayload {
   if (err instanceof PipelineError) {
     return {
       code: err.code,
-      message: err.message,
+      message: sanitizePipelineErrorMessage(err),
       retryable: err.retryable,
     };
   }

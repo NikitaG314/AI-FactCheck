@@ -1,15 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/db/client";
 import { deleteCheckBySlug } from "@/db/repository";
+import { isSameOriginRequest } from "@/lib/security/http-request";
 import { isSafeSlug } from "@/lib/security/slug";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ): Promise<Response> {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { code: "FORBIDDEN", message: "Cross-origin requests are not allowed", retryable: false },
+      { status: 403 },
+    );
+  }
+
   const { slug } = await params;
 
   if (!isSafeSlug(slug)) {
