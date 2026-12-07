@@ -5,11 +5,13 @@ node_modules/
 # Next.js / TypeScript
 .next/
 out/
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 
 # Test & coverage artifacts
 coverage/
 playwright-report/
+blob-report/
+playwright/.cache/
 test-results/
 
 # Environment
@@ -31,7 +33,15 @@ Thumbs.db
 __pycache__/
 *.pyc
 .venv/
+.pytest_cache/
 .ruff_cache/
+
+# Logs
+*.log
+
+# Internal agent/working notes
+AGENTS.md
+PROGRESS.md
 
 # Evals cache
 evals/cache/
